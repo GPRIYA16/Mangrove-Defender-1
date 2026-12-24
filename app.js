@@ -74,6 +74,8 @@
   const confirmations = [];
   const incomingWaves = [];
   const raindrops = [];
+  const sandbanks = [];
+  let sandShiftTimer = 0;
   let lightningAlpha = 0;
   let waveSpawnTimer = 0;
 
@@ -140,6 +142,18 @@
       });
     }
 
+    // Moving sandbanks along the changing coastline
+    sandbanks.length = 0;
+    for (let i = 0; i < 3; i++) {
+      sandbanks.push({
+        x: width * (0.2 + i * 0.3),
+        y: height * 0.59 + (i % 2 === 0 ? -6 : 6),
+        rx: 65 + i * 10,
+        ry: 14,
+        phase: i * 2.1,
+      });
+    }
+
     // Multiple strategic mangrove planting zones (front-line + buffer row)
     const prevPlanted = mangroveZones.map((z) => z.planted);
     mangroveZones.length = 0;
@@ -152,6 +166,7 @@
         y: zy,
         radius: 25,
         planted: prevPlanted[i] || false,
+        unavailable: false,
         growth: prevPlanted[i] ? 1 : 0,
       });
     }
@@ -165,6 +180,7 @@
         y: zy,
         radius: 24,
         planted: prevPlanted[idx] || false,
+        unavailable: false,
         growth: prevPlanted[idx] ? 1 : 0,
       });
     }
@@ -333,7 +349,7 @@
   }
 
   function plantAtZone(zone) {
-    if (!zone || zone.planted || saplingInventory <= 0) return false;
+    if (!zone || zone.planted || zone.unavailable || saplingInventory <= 0) return false;
     zone.planted = true;
     zone.growth = 0.05;
     saplingInventory -= 1;
@@ -561,6 +577,16 @@
     ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
     ctx.lineWidth = 5;
     ctx.stroke();
+
+    // Animated moving sandbanks
+    for (const sb of sandbanks) {
+      const sx = sb.x + Math.sin(time * 0.45 + sb.phase) * 28;
+      const sy = shoreY + Math.cos(time * 0.6 + sb.phase) * 4;
+      ctx.fillStyle = "rgba(235, 208, 156, 0.75)";
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, sb.rx, sb.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   function drawPalmTrees() {
@@ -658,7 +684,23 @@
 
   function drawMangroveZones() {
     for (const z of mangroveZones) {
-      if (!z.planted) {
+      if (!z.planted && z.unavailable) {
+        // Temporarily unavailable zone indicator
+        ctx.save();
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.75)";
+        ctx.fillStyle = "rgba(148, 163, 184, 0.25)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.ellipse(z.x, z.y, z.radius, z.radius * 0.55, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#475569";
+        ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = "center";
+        ctx.fillText("✕", z.x, z.y + 4);
+        ctx.restore();
+      } else if (!z.planted) {
         // Green indicator for valid planting zones
         const isHovered = hoveredZone === z;
         const pulse = isHovered ? 0.98 : 0.6 + Math.sin(time * 3) * 0.25;
@@ -929,8 +971,19 @@
       }
     }
 
-    // Countdown timer & rising water level during active play
+    // Countdown timer, rising water, & shifting sandbanks during active play
     if (isPlaying && !isPaused && waveTimeLeft > 0 && !levelCompleted) {
+      sandShiftTimer += 0.016;
+      if (sandShiftTimer >= 9.0) {
+        sandShiftTimer = 0;
+        window.tropicalAudio.playSandShiftSound();
+        for (const z of mangroveZones) z.unavailable = false;
+        const unplanted = mangroveZones.filter((z) => !z.planted);
+        if (unplanted.length > 2) {
+          const pick = unplanted[Math.floor(Math.random() * unplanted.length)];
+          pick.unavailable = true;
+        }
+      }
       waveTimeLeft = Math.max(0, waveTimeLeft - 0.016);
       const plantedCount = mangroveZones.filter((z) => z.planted).length;
       const riseRate = Math.max(0.25, 0.95 - plantedCount * 0.1);
