@@ -635,6 +635,38 @@
       ctx.ellipse(sx, sy, sb.rx, sb.ry, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+
+    // Narrow coastal channels leading toward each house
+    for (const h of houses) {
+      ctx.save();
+      ctx.fillStyle = "rgba(0, 180, 216, 0.42)";
+      ctx.beginPath();
+      ctx.moveTo(h.x - 18, shoreY - 2);
+      ctx.lineTo(h.x + 18, shoreY - 2);
+      ctx.lineTo(h.x + 10, h.y - h.h / 2);
+      ctx.lineTo(h.x - 10, h.y - h.h / 2);
+      ctx.closePath();
+      ctx.fill();
+
+      // Animated channel flow & entrance arrow
+      const flowY = shoreY + ((time * 28) % Math.max(12, h.y - shoreY - 20));
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(h.x - 7, flowY);
+      ctx.lineTo(h.x + 7, flowY);
+      ctx.stroke();
+
+      const arrowY = shoreY + 8 + Math.sin(time * 5) * 3;
+      ctx.fillStyle = "rgba(255, 214, 102, 0.85)";
+      ctx.beginPath();
+      ctx.moveTo(h.x, arrowY + 7);
+      ctx.lineTo(h.x - 5, arrowY);
+      ctx.lineTo(h.x + 5, arrowY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   function drawPalmTrees() {
@@ -950,6 +982,7 @@
             w.vy *= 0.32;
             w.amplitude = 0.45;
             window.tropicalAudio.playSplashSound();
+            window.tropicalAudio.playWaveBlockSound();
 
             // Water splash droplets
             for (let p = 0; p < 10; p++) {
