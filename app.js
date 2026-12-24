@@ -35,6 +35,7 @@
   const replayBtn = document.getElementById("replayBtn");
   const nextLevelBtn = document.getElementById("nextLevelBtn");
   const prepBanner = document.getElementById("prepBanner");
+  const stormWarningBanner = document.getElementById("stormWarningBanner");
   const prepGoalEl = document.getElementById("prepGoal");
   const prepTimerEl = document.getElementById("prepTimer");
   const timeExpiredModal = document.getElementById("timeExpiredModal");
@@ -503,10 +504,11 @@
 
   // Drawing helpers
   function drawSky() {
+    const storm = isPlaying && !inPrepPhase;
     const skyGrad = ctx.createLinearGradient(0, 0, 0, height * 0.55);
-    skyGrad.addColorStop(0, "#4ea8de");
-    skyGrad.addColorStop(0.55, "#89d2dc");
-    skyGrad.addColorStop(1, "#ffe5b4");
+    skyGrad.addColorStop(0, storm ? "#1e3a5f" : "#4ea8de");
+    skyGrad.addColorStop(0.55, storm ? "#3d5a80" : "#89d2dc");
+    skyGrad.addColorStop(1, storm ? "#98c1d9" : "#ffe5b4");
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, width, height * 0.55);
 
@@ -524,9 +526,10 @@
   }
 
   function drawClouds() {
-    ctx.fillStyle = "rgba(255, 255, 255, 0.86)";
+    const storm = isPlaying && !inPrepPhase;
+    ctx.fillStyle = storm ? "rgba(71, 85, 105, 0.88)" : "rgba(255, 255, 255, 0.86)";
     for (const c of clouds) {
-      c.x += c.speed;
+      c.x += c.speed * (storm ? 2.2 : 1);
       if (c.x - 100 > width) c.x = -120;
 
       ctx.save();
@@ -928,10 +931,13 @@
         if (plantedCount >= requiredMangroves) {
           inPrepPhase = false;
           prepBanner.classList.add("hidden");
+          stormWarningBanner.classList.remove("hidden");
+          window.tropicalAudio.playStormAlarmSound();
+          setTimeout(() => stormWarningBanner.classList.add("hidden"), 3200);
           confirmations.push({
             x: width / 2,
             y: height * 0.42,
-            text: "Defenses Ready! Waves Incoming",
+            text: "Defenses Ready! Storm Approaching",
             alpha: 1.2,
           });
         } else {
@@ -956,7 +962,8 @@
           if (waveGroupIndex <= totalWaveGroups) {
             window.tropicalAudio.playRapidWarningSound();
             window.tropicalAudio.playStormSurgeSound();
-            lightningAlpha = 0.38;
+            window.tropicalAudio.playThunderSound();
+            lightningAlpha = 0.42;
             for (let g = 0; g < 3; g++) {
               spawnIncomingWave();
             }
@@ -1159,26 +1166,26 @@
     drawHouses();
     drawEffects();
 
-    // Animated storm rain & lightning flash during active defense
-    if (isPlaying && !isPaused && !levelCompleted) {
-      if (raindrops.length < 45) {
+    // Heavy storm rainfall, wind, & lightning flash during active storm
+    if (isPlaying && !isPaused && !levelCompleted && !inPrepPhase) {
+      if (raindrops.length < 110) {
         raindrops.push({
           x: Math.random() * width,
           y: -10,
-          len: 10 + Math.random() * 10,
-          speed: 7 + Math.random() * 4,
+          len: 14 + Math.random() * 12,
+          speed: 9 + Math.random() * 5,
         });
       }
       ctx.save();
-      ctx.strokeStyle = "rgba(202, 240, 248, 0.42)";
-      ctx.lineWidth = 1.3;
+      ctx.strokeStyle = "rgba(202, 240, 248, 0.5)";
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
       for (let i = raindrops.length - 1; i >= 0; i--) {
         const r = raindrops[i];
-        r.x -= 1.8;
+        r.x -= 3.6; // Strong wind slant
         r.y += r.speed;
         ctx.moveTo(r.x, r.y);
-        ctx.lineTo(r.x - 3, r.y + r.len);
+        ctx.lineTo(r.x - 5, r.y + r.len);
         if (r.y > height) {
           r.y = -10;
           r.x = Math.random() * width;
