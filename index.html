@@ -147,6 +147,23 @@
       Drag a Mangrove Sapling onto any glowing shoreline zone!
     </div>
 
+    <!-- Animated Planting Countdown Banner -->
+    <div id="prepBanner" class="game-hint hidden" style="bottom: auto; top: 74px; background: rgba(255, 243, 220, 0.94); border-color: #f59e0b;">
+      Plant <strong id="prepGoal">3</strong> Mangroves before waves arrive: <strong id="prepTimer">12s</strong>
+    </div>
+
+    <!-- Time Expired Screen -->
+    <div id="timeExpiredModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="expiredTitle">
+      <div class="modal-card perf-card">
+        <div class="badge" style="background: rgba(239, 68, 68, 0.15); color: #dc2626;">Time Expired</div>
+        <h2 id="expiredTitle">Defenses Incomplete!</h2>
+        <p class="perf-summary">The waves arrived before enough mangroves were planted to shield the coastline.</p>
+        <div class="actions">
+          <button id="retryExpiredBtn" class="btn btn-primary" type="button">Try Again</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Three-Star Performance Screen -->
     <div id="performanceModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="perfTitle">
       <div class="modal-card perf-card">

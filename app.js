@@ -34,6 +34,11 @@
   const starsRow = document.getElementById("starsRow");
   const replayBtn = document.getElementById("replayBtn");
   const nextLevelBtn = document.getElementById("nextLevelBtn");
+  const prepBanner = document.getElementById("prepBanner");
+  const prepGoalEl = document.getElementById("prepGoal");
+  const prepTimerEl = document.getElementById("prepTimer");
+  const timeExpiredModal = document.getElementById("timeExpiredModal");
+  const retryExpiredBtn = document.getElementById("retryExpiredBtn");
   const saplingTray = document.getElementById("saplingTray");
   const saplingItem = document.getElementById("saplingItem");
   const plantBestBtn = document.getElementById("plantBestBtn");
@@ -51,6 +56,10 @@
   let waterLevel = 35;
   let lastWaterSoundLevel = 35;
   let waveTimeLeft = 60;
+  let prepTimeLeft = 12;
+  let lastPrepSecond = 12;
+  let inPrepPhase = true;
+  const requiredMangroves = 3;
   let waveGroupIndex = 1;
   const totalWaveGroups = 4;
   let groupCountdown = 3.5;
@@ -248,6 +257,7 @@
       window.tropicalAudio.start();
       updateSoundUI(true);
     }
+    prepBanner.classList.toggle("hidden", !inPrepPhase);
     window.tropicalAudio.playButtonClick();
   });
 
@@ -267,6 +277,11 @@
     isPaused = false;
     pauseBtn.textContent = "Pause";
     waveTimeLeft = 60;
+    prepTimeLeft = 12;
+    lastPrepSecond = 12;
+    inPrepPhase = true;
+    timeExpiredModal.classList.add("hidden");
+    prepBanner.classList.toggle("hidden", !isPlaying);
     waveGroupIndex = 1;
     groupCountdown = 3.5;
     shorelineHealth = 100;
@@ -313,6 +328,11 @@
     pauseBtn.textContent = isPaused ? "Resume" : "Pause";
     window.tropicalAudio.playButtonClick();
     updateHud();
+  });
+
+  retryExpiredBtn.addEventListener("click", () => {
+    window.tropicalAudio.playButtonClick();
+    resetLevel(currentLevel);
   });
 
   replayBtn.addEventListener("click", () => {
@@ -865,17 +885,49 @@
 
   function updateAndDrawIncomingWaves() {
     if (isPlaying && !isPaused && !levelCompleted) {
-      groupCountdown -= 0.016;
-      if (groupCountdown <= 0) {
-        groupCountdown = 5.0;
-        if (waveGroupIndex <= totalWaveGroups) {
-          window.tropicalAudio.playWaveWarningSound();
-          window.tropicalAudio.playStormSurgeSound();
-          lightningAlpha = 0.38;
-          for (let g = 0; g < 3; g++) {
-            spawnIncomingWave();
+      if (inPrepPhase) {
+        const plantedCount = mangroveZones.filter((z) => z.planted).length;
+        const remainingNeeded = Math.max(0, requiredMangroves - plantedCount);
+        prepGoalEl.textContent = String(remainingNeeded);
+        prepTimerEl.textContent = `${Math.max(0, Math.ceil(prepTimeLeft))}s`;
+
+        if (plantedCount >= requiredMangroves) {
+          inPrepPhase = false;
+          prepBanner.classList.add("hidden");
+          confirmations.push({
+            x: width / 2,
+            y: height * 0.42,
+            text: "Defenses Ready! Waves Incoming",
+            alpha: 1.2,
+          });
+        } else {
+          prepTimeLeft -= 0.016;
+          const sec = Math.ceil(prepTimeLeft);
+          if (sec !== lastPrepSecond && sec > 0) {
+            lastPrepSecond = sec;
+            if (sec <= 3) window.tropicalAudio.playWarningBeep();
+            else window.tropicalAudio.playTickSound();
           }
-          waveGroupIndex = Math.min(totalWaveGroups, waveGroupIndex + 1);
+          if (prepTimeLeft <= 0) {
+            isPaused = true;
+            window.tropicalAudio.playWarningBeep();
+            prepBanner.classList.add("hidden");
+            timeExpiredModal.classList.remove("hidden");
+          }
+        }
+      } else {
+        groupCountdown -= 0.016;
+        if (groupCountdown <= 0) {
+          groupCountdown = 5.0;
+          if (waveGroupIndex <= totalWaveGroups) {
+            window.tropicalAudio.playWaveWarningSound();
+            window.tropicalAudio.playStormSurgeSound();
+            lightningAlpha = 0.38;
+            for (let g = 0; g < 3; g++) {
+              spawnIncomingWave();
+            }
+            waveGroupIndex = Math.min(totalWaveGroups, waveGroupIndex + 1);
+          }
         }
       }
     }
