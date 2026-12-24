@@ -164,6 +164,11 @@
       mangroveZones.push({
         x: zx,
         y: zy,
+        baseX: zx,
+        baseY: zy,
+        altX: zx + (i % 2 === 0 ? 28 : -28),
+        altY: zy + (i % 2 === 0 ? 12 : -10),
+        useAlt: false,
         radius: 25,
         planted: prevPlanted[i] || false,
         unavailable: false,
@@ -178,6 +183,11 @@
       mangroveZones.push({
         x: zx,
         y: zy,
+        baseX: zx,
+        baseY: zy,
+        altX: zx + (i % 2 === 0 ? -24 : 24),
+        altY: zy - 12,
+        useAlt: false,
         radius: 24,
         planted: prevPlanted[idx] || false,
         unavailable: false,
@@ -433,8 +443,16 @@
     dragGhost.classList.add("hidden");
     const rect = canvas.getBoundingClientRect();
     const zone = findZoneAt(e.clientX - rect.left, e.clientY - rect.top);
-    if (zone && !zone.planted) {
+    if (zone && !zone.planted && !zone.unavailable) {
       plantAtZone(zone);
+    } else {
+      window.tropicalAudio.playResourceExhaustedSound();
+      confirmations.push({
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top - 18,
+        text: "✕ Invalid Location!",
+        alpha: 0.95,
+      });
     }
     hoveredZone = null;
   });
@@ -442,13 +460,23 @@
   canvas.addEventListener("click", (e) => {
     if (!isPlaying || !saplingSelected) return;
     const rect = canvas.getBoundingClientRect();
-    const zone = findZoneAt(e.clientX - rect.left, e.clientY - rect.top);
-    if (zone) {
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const zone = findZoneAt(mx, my);
+    if (zone && !zone.planted && !zone.unavailable) {
       if (saplingInventory <= 0) {
         window.tropicalAudio.playResourceExhaustedSound();
         return;
       }
       plantAtZone(zone);
+    } else if (saplingInventory > 0) {
+      window.tropicalAudio.playResourceExhaustedSound();
+      confirmations.push({
+        x: mx,
+        y: my - 18,
+        text: "✕ Invalid Location!",
+        alpha: 0.95,
+      });
     }
   });
 
@@ -977,7 +1005,14 @@
       if (sandShiftTimer >= 9.0) {
         sandShiftTimer = 0;
         window.tropicalAudio.playSandShiftSound();
-        for (const z of mangroveZones) z.unavailable = false;
+        for (const z of mangroveZones) {
+          z.unavailable = false;
+          if (!z.planted) {
+            z.useAlt = !z.useAlt;
+            z.x = z.useAlt ? z.altX : z.baseX;
+            z.y = z.useAlt ? z.altY : z.baseY;
+          }
+        }
         const unplanted = mangroveZones.filter((z) => !z.planted);
         if (unplanted.length > 2) {
           const pick = unplanted[Math.floor(Math.random() * unplanted.length)];
