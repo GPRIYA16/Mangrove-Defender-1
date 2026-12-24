@@ -21,6 +21,9 @@
   const waterLevelFill = document.getElementById("waterLevelFill");
   const waterWarningIcon = document.getElementById("waterWarningIcon");
   const waveTimerEl = document.getElementById("waveTimer");
+  const waveGroupValueEl = document.getElementById("waveGroupValue");
+  const waveCountdownBadgeEl = document.getElementById("waveCountdownBadge");
+  const pauseBtn = document.getElementById("pauseBtn");
   const scoreValueEl = document.getElementById("scoreValue");
   const multiplierBadgeEl = document.getElementById("multiplierBadge");
   const backToTitleBtn = document.getElementById("backToTitleBtn");
@@ -42,10 +45,14 @@
   let height = 0;
   let time = 0;
   let isPlaying = false;
+  let isPaused = false;
   let coastHealth = 100;
   let waterLevel = 35;
   let lastWaterSoundLevel = 35;
   let waveTimeLeft = 60;
+  let waveGroupIndex = 1;
+  const totalWaveGroups = 4;
+  let groupCountdown = 3.5;
   let score = 0;
   let multiplier = 1.0;
   let currentLevel = 1;
@@ -174,6 +181,8 @@
     waterLevelFill.style.width = `${Math.min(100, Math.max(0, waterLevel))}%`;
     waterWarningIcon.classList.toggle("hidden", waterLevel < 65);
     waveTimerEl.textContent = `${Math.max(0, Math.ceil(waveTimeLeft))}s`;
+    waveGroupValueEl.textContent = `${Math.min(waveGroupIndex, totalWaveGroups)}/${totalWaveGroups}`;
+    waveCountdownBadgeEl.textContent = isPaused ? "Paused" : `${Math.max(0, Math.ceil(groupCountdown))}s`;
     scoreValueEl.textContent = String(score);
     multiplierBadgeEl.textContent = `x${multiplier.toFixed(1)}`;
     saplingInventoryEl.textContent = String(saplingInventory);
@@ -226,7 +235,11 @@
   function resetLevel(levelNum) {
     currentLevel = levelNum;
     levelCompleted = false;
+    isPaused = false;
+    pauseBtn.textContent = "Pause";
     waveTimeLeft = 60;
+    waveGroupIndex = 1;
+    groupCountdown = 3.5;
     waterLevel = 35;
     lastWaterSoundLevel = 35;
     saplingInventory = 4;
@@ -263,6 +276,14 @@
 
     performanceModal.classList.remove("hidden");
   }
+
+  pauseBtn.addEventListener("click", () => {
+    if (!isPlaying || levelCompleted) return;
+    isPaused = !isPaused;
+    pauseBtn.textContent = isPaused ? "Resume" : "Pause";
+    window.tropicalAudio.playButtonClick();
+    updateHud();
+  });
 
   replayBtn.addEventListener("click", () => {
     window.tropicalAudio.playButtonClick();
@@ -768,18 +789,28 @@
   }
 
   function updateAndDrawIncomingWaves() {
-    waveSpawnTimer += 0.016;
-    if (waveSpawnTimer > 2.4) {
-      waveSpawnTimer = 0;
-      if (incomingWaves.length < 5) spawnIncomingWave();
+    if (isPlaying && !isPaused && !levelCompleted) {
+      groupCountdown -= 0.016;
+      if (groupCountdown <= 0) {
+        groupCountdown = 5.0;
+        if (waveGroupIndex <= totalWaveGroups) {
+          window.tropicalAudio.playWaveWarningSound();
+          for (let g = 0; g < 3; g++) {
+            spawnIncomingWave();
+          }
+          waveGroupIndex = Math.min(totalWaveGroups, waveGroupIndex + 1);
+        }
+      }
     }
 
     const houseLineY = height * 0.72;
 
     for (let i = incomingWaves.length - 1; i >= 0; i--) {
       const w = incomingWaves[i];
-      w.x += w.vx;
-      w.y += w.vy;
+      if (!isPaused) {
+        w.x += w.vx;
+        w.y += w.vy;
+      }
 
       // Check collision with planted mangrove barriers
       if (!w.slowed) {
@@ -881,7 +912,7 @@
     }
 
     // Countdown timer & rising water level during active play
-    if (isPlaying && waveTimeLeft > 0 && !levelCompleted) {
+    if (isPlaying && !isPaused && waveTimeLeft > 0 && !levelCompleted) {
       waveTimeLeft = Math.max(0, waveTimeLeft - 0.016);
       const plantedCount = mangroveZones.filter((z) => z.planted).length;
       const riseRate = Math.max(0.25, 0.95 - plantedCount * 0.1);
