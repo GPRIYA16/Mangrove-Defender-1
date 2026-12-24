@@ -248,6 +248,24 @@ class TropicalAudio {
     osc.stop(now + 0.52);
   }
 
+  playResourceExhaustedSound() {
+    if (!this.ctx || !this.isPlaying) return;
+    [220, 175].forEach((freq, idx) => {
+      const start = this.ctx.currentTime + idx * 0.11;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.exponentialRampToValueAtTime(0.09, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.12);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(start);
+      osc.stop(start + 0.13);
+    });
+  }
+
   playPlantSound() {
     if (!this.ctx || !this.isPlaying) return;
     const now = this.ctx.currentTime;

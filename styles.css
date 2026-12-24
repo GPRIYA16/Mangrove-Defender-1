@@ -380,6 +380,23 @@ body {
 .sapling-slot.selected {
   border-color: var(--leaf);
   background: rgba(232, 252, 240, 0.92);
+  animation: saplingPop 0.35s ease;
+}
+
+@keyframes saplingPop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+.resource-warning {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.15);
+  color: #dc2626;
+  font-size: 0.8rem;
+  font-weight: 700;
+  animation: pulsePlay 1.2s ease-in-out infinite;
 }
 
 .sapling-slot.empty {

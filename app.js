@@ -34,6 +34,7 @@
   const saplingTray = document.getElementById("saplingTray");
   const saplingItem = document.getElementById("saplingItem");
   const plantBestBtn = document.getElementById("plantBestBtn");
+  const resourceWarning = document.getElementById("resourceWarning");
   const saplingInventoryEl = document.getElementById("saplingInventory");
   const dragGhost = document.getElementById("dragGhost");
 
@@ -49,7 +50,7 @@
   let multiplier = 1.0;
   let currentLevel = 1;
   let levelCompleted = false;
-  let saplingInventory = 6;
+  let saplingInventory = 4;
   let saplingSelected = true;
   let isDraggingSapling = false;
   let hoveredZone = null;
@@ -178,6 +179,15 @@
     saplingInventoryEl.textContent = String(saplingInventory);
     saplingItem.classList.toggle("empty", saplingInventory <= 0);
     saplingItem.classList.toggle("selected", saplingSelected && saplingInventory > 0);
+    if (saplingInventory === 0) {
+      resourceWarning.textContent = "No Saplings Left!";
+      resourceWarning.classList.remove("hidden");
+    } else if (saplingInventory === 1) {
+      resourceWarning.textContent = "Last Sapling!";
+      resourceWarning.classList.remove("hidden");
+    } else {
+      resourceWarning.classList.add("hidden");
+    }
     continueBtn.classList.toggle("hidden", planted === 0 && waveTimeLeft > 0);
   }
 
@@ -226,7 +236,7 @@
     waveTimeLeft = 60;
     waterLevel = 35;
     lastWaterSoundLevel = 35;
-    saplingInventory = 6;
+    saplingInventory = 4;
     incomingWaves.length = 0;
     performanceModal.classList.add("hidden");
     for (const z of mangroveZones) {
@@ -343,7 +353,11 @@
 
   // Sapling drag-and-drop & strategic placement
   saplingItem.addEventListener("pointerdown", (e) => {
-    if (!isPlaying || saplingInventory <= 0) return;
+    if (!isPlaying) return;
+    if (saplingInventory <= 0) {
+      window.tropicalAudio.playResourceExhaustedSound();
+      return;
+    }
     saplingSelected = true;
     isDraggingSapling = true;
     window.tropicalAudio.playSelectSound();
@@ -354,7 +368,11 @@
   });
 
   plantBestBtn.addEventListener("click", () => {
-    if (!isPlaying || saplingInventory <= 0) return;
+    if (!isPlaying) return;
+    if (saplingInventory <= 0) {
+      window.tropicalAudio.playResourceExhaustedSound();
+      return;
+    }
     window.tropicalAudio.playSelectSound();
     const openZone = mangroveZones.find((z) => !z.planted);
     if (openZone) {
