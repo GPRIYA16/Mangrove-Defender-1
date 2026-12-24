@@ -17,6 +17,7 @@
   const gameHint = document.getElementById("gameHint");
   const mangroveCountEl = document.getElementById("mangroveCount");
   const coastHealthEl = document.getElementById("coastHealth");
+  const waveTimerEl = document.getElementById("waveTimer");
   const backToTitleBtn = document.getElementById("backToTitleBtn");
   const continueBtn = document.getElementById("continueBtn");
   const saplingTray = document.getElementById("saplingTray");
@@ -30,6 +31,7 @@
   let time = 0;
   let isPlaying = false;
   let coastHealth = 100;
+  let waveTimeLeft = 60;
   let saplingInventory = 8;
   let saplingSelected = true;
   let isDraggingSapling = false;
@@ -79,17 +81,21 @@
       });
     }
 
-    // Coastal houses on the upper sandy beach
+    // Three coastal houses with individual health bars
     houses.length = 0;
-    const houseCount = width < 700 ? 3 : 4;
+    const houseCount = 3;
     for (let i = 0; i < houseCount; i++) {
-      const hx = width * (0.18 + (i * 0.64) / Math.max(1, houseCount - 1));
-      const hy = height * 0.73 + (i % 2 === 0 ? -8 : 8);
+      const hx = width * (0.22 + i * 0.28);
+      const hy = height * 0.73 + (i % 2 === 0 ? -6 : 6);
       houses.push({
         x: hx,
         y: hy,
-        w: 58,
+        w: 60,
         h: 42,
+        hp: 100,
+        maxHp: 100,
+        shakeTimer: 0,
+        warningTimer: 0,
         roofColor: i % 2 === 0 ? "#d96b43" : "#c85a32",
         wallColor: "#fff3dc",
       });
@@ -140,11 +146,16 @@
   function updateHud() {
     const planted = mangroveZones.filter((z) => z.planted).length;
     mangroveCountEl.textContent = `${planted} / ${mangroveZones.length}`;
+    if (houses.length > 0) {
+      const avgHp = houses.reduce((sum, h) => sum + h.hp, 0) / houses.length;
+      coastHealth = Math.round(avgHp);
+    }
     coastHealthEl.textContent = `${Math.round(coastHealth)}%`;
+    waveTimerEl.textContent = `${Math.max(0, Math.ceil(waveTimeLeft))}s`;
     saplingInventoryEl.textContent = String(saplingInventory);
     saplingItem.classList.toggle("empty", saplingInventory <= 0);
     saplingItem.classList.toggle("selected", saplingSelected && saplingInventory > 0);
-    continueBtn.classList.toggle("hidden", planted === 0);
+    continueBtn.classList.toggle("hidden", planted === 0 && waveTimeLeft > 0);
   }
 
   function updateSoundUI(playing) {
@@ -188,11 +199,17 @@
 
   continueBtn.addEventListener("click", () => {
     window.tropicalAudio.playButtonClick();
-    // Advance to next conservation wave: replenish saplings & open new shoreline spots
+    // Advance to next conservation wave: replenish saplings & reset timer
     saplingInventory = mangroveZones.length;
+    waveTimeLeft = 60;
     for (const z of mangroveZones) {
       z.planted = false;
       z.growth = 0;
+    }
+    for (const h of houses) {
+      h.hp = 100;
+      h.shakeTimer = 0;
+      h.warningTimer = 0;
     }
     confirmations.push({
       x: width / 2,
@@ -474,30 +491,64 @@
 
   function drawHouses() {
     for (const h of houses) {
+      if (h.shakeTimer > 0) h.shakeTimer = Math.max(0, h.shakeTimer - 0.016);
+      if (h.warningTimer > 0) h.warningTimer = Math.max(0, h.warningTimer - 0.016);
+
+      const shakeX = h.shakeTimer > 0 ? Math.sin(time * 55) * 5 : 0;
+      const hx = h.x + shakeX;
+
       // Shadow
       ctx.fillStyle = "rgba(11, 60, 73, 0.14)";
       ctx.beginPath();
-      ctx.ellipse(h.x, h.y + h.h * 0.5 + 4, h.w * 0.65, 8, 0, 0, Math.PI * 2);
+      ctx.ellipse(hx, h.y + h.h * 0.5 + 4, h.w * 0.65, 8, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Walls
-      ctx.fillStyle = h.wallColor;
-      ctx.fillRect(h.x - h.w / 2, h.y - h.h / 2, h.w, h.h);
+      // Walls (flash red briefly when damaged)
+      ctx.fillStyle = h.shakeTimer > 0 ? "#ffd6d6" : h.wallColor;
+      ctx.fillRect(hx - h.w / 2, h.y - h.h / 2, h.w, h.h);
 
       // Roof
       ctx.fillStyle = h.roofColor;
       ctx.beginPath();
-      ctx.moveTo(h.x - h.w / 2 - 8, h.y - h.h / 2);
-      ctx.lineTo(h.x, h.y - h.h / 2 - 24);
-      ctx.lineTo(h.x + h.w / 2 + 8, h.y - h.h / 2);
+      ctx.moveTo(hx - h.w / 2 - 8, h.y - h.h / 2);
+      ctx.lineTo(hx, h.y - h.h / 2 - 24);
+      ctx.lineTo(hx + h.w / 2 + 8, h.y - h.h / 2);
       ctx.closePath();
       ctx.fill();
 
       // Door & warm window
       ctx.fillStyle = "#6f4e37";
-      ctx.fillRect(h.x - 8, h.y + 2, 14, h.h / 2 - 2);
+      ctx.fillRect(hx - 8, h.y + 2, 14, h.h / 2 - 2);
       ctx.fillStyle = "#ffd166";
-      ctx.fillRect(h.x + 12, h.y - 6, 10, 10);
+      ctx.fillRect(hx + 12, h.y - 6, 10, 10);
+
+      // Individual House Health Bar
+      const barW = 54;
+      const barH = 7;
+      const barX = hx - barW / 2;
+      const barY = h.y - h.h / 2 - 36;
+      const hpRatio = Math.max(0, h.hp / h.maxHp);
+
+      ctx.fillStyle = "rgba(11, 60, 73, 0.55)";
+      ctx.fillRect(barX - 1, barY - 1, barW + 2, barH + 2);
+      ctx.fillStyle = hpRatio > 0.6 ? "#22c55e" : hpRatio > 0.3 ? "#f59e0b" : "#ef4444";
+      ctx.fillRect(barX, barY, barW * hpRatio, barH);
+
+      // Warning icon when damaged or low health
+      if (h.warningTimer > 0 || hpRatio <= 0.4) {
+        const pulse = 0.7 + Math.sin(time * 8) * 0.3;
+        ctx.save();
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.arc(hx, barY - 12, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = '800 12px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = "center";
+        ctx.fillText("!", hx, barY - 8);
+        ctx.restore();
+      }
     }
   }
 
@@ -679,11 +730,39 @@
 
       // Remove faded or shoreline-reaching waves
       if (w.alpha <= 0 || w.y >= houseLineY) {
-        if (!w.slowed && isPlaying && w.y >= houseLineY) {
-          coastHealth = Math.max(0, coastHealth - 4);
+        if (!w.slowed && isPlaying && w.y >= houseLineY && houses.length > 0) {
+          // Find nearest house to this wave
+          let nearest = houses[0];
+          let minDist = Math.abs(w.x - houses[0].x);
+          for (const h of houses) {
+            const d = Math.abs(w.x - h.x);
+            if (d < minDist) {
+              minDist = d;
+              nearest = h;
+            }
+          }
+          nearest.hp = Math.max(0, nearest.hp - 12);
+          nearest.shakeTimer = 0.45;
+          nearest.warningTimer = 1.8;
+          window.tropicalAudio.playWaveHitHouseSound();
           updateHud();
         }
         incomingWaves.splice(i, 1);
+      }
+    }
+
+    // Countdown timer during active play
+    if (isPlaying && waveTimeLeft > 0) {
+      waveTimeLeft = Math.max(0, waveTimeLeft - 0.016);
+      waveTimerEl.textContent = `${Math.ceil(waveTimeLeft)}s`;
+      if (waveTimeLeft === 0) {
+        confirmations.push({
+          x: width / 2,
+          y: height * 0.42,
+          text: "Wave Survived! Click Continue",
+          alpha: 1.5,
+        });
+        continueBtn.classList.remove("hidden");
       }
     }
   }
