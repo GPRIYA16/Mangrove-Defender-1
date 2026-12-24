@@ -73,6 +73,8 @@
   const particles = [];
   const confirmations = [];
   const incomingWaves = [];
+  const raindrops = [];
+  let lightningAlpha = 0;
   let waveSpawnTimer = 0;
 
   function resize() {
@@ -798,6 +800,8 @@
         groupCountdown = 5.0;
         if (waveGroupIndex <= totalWaveGroups) {
           window.tropicalAudio.playWaveWarningSound();
+          window.tropicalAudio.playStormSurgeSound();
+          lightningAlpha = 0.38;
           for (let g = 0; g < 3; g++) {
             spawnIncomingWave();
           }
@@ -958,6 +962,41 @@
     drawPalmTrees();
     drawHouses();
     drawEffects();
+
+    // Animated storm rain & lightning flash during active defense
+    if (isPlaying && !isPaused && !levelCompleted) {
+      if (raindrops.length < 45) {
+        raindrops.push({
+          x: Math.random() * width,
+          y: -10,
+          len: 10 + Math.random() * 10,
+          speed: 7 + Math.random() * 4,
+        });
+      }
+      ctx.save();
+      ctx.strokeStyle = "rgba(202, 240, 248, 0.42)";
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      for (let i = raindrops.length - 1; i >= 0; i--) {
+        const r = raindrops[i];
+        r.x -= 1.8;
+        r.y += r.speed;
+        ctx.moveTo(r.x, r.y);
+        ctx.lineTo(r.x - 3, r.y + r.len);
+        if (r.y > height) {
+          r.y = -10;
+          r.x = Math.random() * width;
+        }
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      if (lightningAlpha > 0) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${lightningAlpha})`;
+        ctx.fillRect(0, 0, width, height);
+        lightningAlpha = Math.max(0, lightningAlpha - 0.025);
+      }
+    }
 
     requestAnimationFrame(animate);
   }
