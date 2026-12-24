@@ -87,11 +87,39 @@
         <span class="hud-label">Coastline Health</span>
         <strong id="coastHealth">100%</strong>
       </div>
+      <button id="continueBtn" class="btn btn-primary btn-small hidden" type="button">Continue</button>
       <button id="backToTitleBtn" class="btn btn-small" type="button">Menu</button>
     </header>
 
+    <!-- Selectable Sapling Tray -->
+    <div id="saplingTray" class="sapling-tray hidden" aria-label="Mangrove Sapling Inventory">
+      <button id="saplingItem" class="sapling-slot" type="button" aria-pressed="true" title="Drag or click a sapling to plant">
+        <svg class="sapling-svg" viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M24 40V22" stroke="#6f4e37" stroke-width="3.5" stroke-linecap="round"/>
+          <path d="M24 38C20 40 16 42 14 44" stroke="#6f4e37" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M24 38C28 40 32 42 34 44" stroke="#6f4e37" stroke-width="2.5" stroke-linecap="round"/>
+          <ellipse cx="18" cy="20" rx="8" ry="5" transform="rotate(-25 18 20)" fill="#2a9d5c"/>
+          <ellipse cx="30" cy="18" rx="8" ry="5" transform="rotate(25 30 18)" fill="#34b86d"/>
+          <ellipse cx="24" cy="12" rx="6" ry="8" fill="#23864e"/>
+        </svg>
+        <div class="sapling-meta">
+          <span class="sapling-name">Mangrove Sapling</span>
+          <span class="sapling-count">x<strong id="saplingInventory">6</strong></span>
+        </div>
+      </button>
+    </div>
+
+    <div id="dragGhost" class="drag-ghost hidden" aria-hidden="true">
+      <svg viewBox="0 0 48 48" width="46" height="46">
+        <path d="M24 40V22" stroke="#6f4e37" stroke-width="3.5" stroke-linecap="round"/>
+        <ellipse cx="18" cy="20" rx="8" ry="5" transform="rotate(-25 18 20)" fill="#2a9d5c"/>
+        <ellipse cx="30" cy="18" rx="8" ry="5" transform="rotate(25 30 18)" fill="#34b86d"/>
+        <ellipse cx="24" cy="12" rx="6" ry="8" fill="#23864e"/>
+      </svg>
+    </div>
+
     <div id="gameHint" class="game-hint hidden">
-      Click any glowing shoreline zone to plant a mangrove!
+      Drag a Mangrove Sapling onto any glowing shoreline zone!
     </div>
   </div>
 
