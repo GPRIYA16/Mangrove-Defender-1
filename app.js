@@ -308,8 +308,9 @@
     window.tropicalAudio.playVictoryMusic();
 
     const stars = coastHealth >= 80 ? 3 : coastHealth >= 50 ? 2 : 1;
+    const housesIntact = houses.filter((h) => h.hp > 0).length;
     perfLevelBadge.textContent = `Level ${currentLevel} Complete`;
-    perfSummary.textContent = `Score: ${score} • Coastline Health: ${coastHealth}%`;
+    perfSummary.textContent = `Score: ${score} • Houses Protected: ${housesIntact}/${houses.length} • Coastline Health: ${coastHealth}%`;
 
     const starEls = starsRow.querySelectorAll(".star-slot");
     starEls.forEach((el) => el.classList.remove("earned"));

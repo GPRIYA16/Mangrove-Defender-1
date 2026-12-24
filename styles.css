@@ -456,6 +456,22 @@ body {
   text-align: center;
 }
 
+.trophy-icon {
+  font-size: 3rem;
+  margin: 4px 0 6px;
+  display: inline-block;
+  animation: trophyBounce 1.4s ease-in-out infinite;
+}
+
+@keyframes trophyBounce {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-6px) scale(1.1);
+  }
+}
+
 .stars-row {
   display: flex;
   justify-content: center;
