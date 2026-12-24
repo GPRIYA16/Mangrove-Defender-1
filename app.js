@@ -1,0 +1,426 @@
+(() => {
+  const canvas = document.getElementById("coastCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const titleOverlay = document.getElementById("titleOverlay");
+  const startBtn = document.getElementById("startBtn");
+  const howToPlayBtn = document.getElementById("howToPlayBtn");
+  const howToPlayModal = document.getElementById("howToPlayModal");
+  const closeModalBtn = document.getElementById("closeModalBtn");
+  const modalGotItBtn = document.getElementById("modalGotItBtn");
+  const soundToggle = document.getElementById("soundToggle");
+  const soundIconOn = document.getElementById("soundIconOn");
+  const soundIconOff = document.getElementById("soundIconOff");
+  const soundLabel = document.getElementById("soundLabel");
+
+  const gameHud = document.getElementById("gameHud");
+  const gameHint = document.getElementById("gameHint");
+  const mangroveCountEl = document.getElementById("mangroveCount");
+  const coastHealthEl = document.getElementById("coastHealth");
+  const backToTitleBtn = document.getElementById("backToTitleBtn");
+
+  let width = 0;
+  let height = 0;
+  let time = 0;
+  let isPlaying = false;
+  let coastHealth = 100;
+
+  // Scene entities
+  const clouds = [];
+  const birds = [];
+  const mangroveZones = [];
+  const houses = [];
+  const palmTrees = [];
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    initEntities();
+  }
+
+  function initEntities() {
+    clouds.length = 0;
+    for (let i = 0; i < 6; i++) {
+      clouds.push({
+        x: (width / 6) * i + Math.random() * 80,
+        y: height * (0.08 + Math.random() * 0.18),
+        scale: 0.7 + Math.random() * 0.65,
+        speed: 0.18 + Math.random() * 0.22,
+      });
+    }
+
+    birds.length = 0;
+    for (let i = 0; i < 7; i++) {
+      birds.push({
+        x: Math.random() * width,
+        y: height * (0.12 + Math.random() * 0.22),
+        speed: 0.6 + Math.random() * 0.65,
+        wingPhase: Math.random() * Math.PI * 2,
+        size: 7 + Math.random() * 5,
+      });
+    }
+
+    // Coastal houses on the upper sandy beach
+    houses.length = 0;
+    const houseCount = width < 700 ? 3 : 4;
+    for (let i = 0; i < houseCount; i++) {
+      const hx = width * (0.18 + (i * 0.64) / Math.max(1, houseCount - 1));
+      const hy = height * 0.73 + (i % 2 === 0 ? -8 : 8);
+      houses.push({
+        x: hx,
+        y: hy,
+        w: 58,
+        h: 42,
+        roofColor: i % 2 === 0 ? "#d96b43" : "#c85a32",
+        wallColor: "#fff3dc",
+      });
+    }
+
+    // Swaying palm trees near houses
+    palmTrees.length = 0;
+    for (let i = 0; i < houseCount + 1; i++) {
+      palmTrees.push({
+        x: width * (0.1 + (i * 0.8) / houseCount),
+        y: height * 0.74 + (Math.random() * 14 - 7),
+        height: 68 + Math.random() * 22,
+        phase: Math.random() * Math.PI * 2,
+      });
+    }
+
+    // Mangrove planting zones along the shoreline
+    const prevPlanted = mangroveZones.map((z) => z.planted);
+    mangroveZones.length = 0;
+    const zoneCount = width < 650 ? 4 : 6;
+    for (let i = 0; i < zoneCount; i++) {
+      const zx = width * (0.14 + (i * 0.72) / (zoneCount - 1));
+      const zy = height * 0.60 + Math.sin(i * 1.2) * 8;
+      mangroveZones.push({
+        x: zx,
+        y: zy,
+        radius: 26,
+        planted: prevPlanted[i] || false,
+        growth: prevPlanted[i] ? 1 : 0,
+      });
+    }
+    updateHud();
+  }
+
+  function updateHud() {
+    const planted = mangroveZones.filter((z) => z.planted).length;
+    mangroveCountEl.textContent = `${planted} / ${mangroveZones.length}`;
+    coastHealthEl.textContent = `${Math.round(coastHealth)}%`;
+  }
+
+  function updateSoundUI(playing) {
+    soundToggle.setAttribute("aria-pressed", String(playing));
+    soundIconOn.classList.toggle("hidden", !playing);
+    soundIconOff.classList.toggle("hidden", playing);
+    soundLabel.textContent = playing ? "Sound: On" : "Sound: Off";
+  }
+
+  // Event Listeners
+  soundToggle.addEventListener("click", () => {
+    const playing = window.tropicalAudio.toggle();
+    updateSoundUI(playing);
+  });
+
+  startBtn.addEventListener("click", () => {
+    isPlaying = true;
+    titleOverlay.classList.add("hidden");
+    gameHud.classList.remove("hidden");
+    gameHint.classList.remove("hidden");
+    canvas.classList.add("planting-cursor");
+
+    if (!window.tropicalAudio.isPlaying) {
+      window.tropicalAudio.start();
+      updateSoundUI(true);
+    }
+  });
+
+  backToTitleBtn.addEventListener("click", () => {
+    isPlaying = false;
+    titleOverlay.classList.remove("hidden");
+    gameHud.classList.add("hidden");
+    gameHint.classList.add("hidden");
+    canvas.classList.remove("planting-cursor");
+  });
+
+  howToPlayBtn.addEventListener("click", () => {
+    howToPlayModal.classList.remove("hidden");
+  });
+
+  closeModalBtn.addEventListener("click", () => {
+    howToPlayModal.classList.add("hidden");
+  });
+
+  modalGotItBtn.addEventListener("click", () => {
+    howToPlayModal.classList.add("hidden");
+  });
+
+  canvas.addEventListener("click", (e) => {
+    if (!isPlaying) return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    for (const zone of mangroveZones) {
+      const dx = mx - zone.x;
+      const dy = my - zone.y;
+      if (dx * dx + dy * dy <= (zone.radius + 10) * (zone.radius + 10)) {
+        if (!zone.planted) {
+          zone.planted = true;
+          zone.growth = 0.05;
+          coastHealth = Math.min(100, coastHealth + 5);
+          window.tropicalAudio.playPlantSound();
+          updateHud();
+        }
+        break;
+      }
+    }
+  });
+
+  // Drawing helpers
+  function drawSky() {
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, height * 0.55);
+    skyGrad.addColorStop(0, "#4ea8de");
+    skyGrad.addColorStop(0.55, "#89d2dc");
+    skyGrad.addColorStop(1, "#ffe5b4");
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, width, height * 0.55);
+
+    // Warm tropical sun
+    const sunX = width * 0.82;
+    const sunY = height * 0.16;
+    const sunGlow = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 110);
+    sunGlow.addColorStop(0, "rgba(255, 248, 200, 0.95)");
+    sunGlow.addColorStop(0.35, "rgba(255, 224, 130, 0.45)");
+    sunGlow.addColorStop(1, "rgba(255, 224, 130, 0)");
+    ctx.fillStyle = sunGlow;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 110, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawClouds() {
+    ctx.fillStyle = "rgba(255, 255, 255, 0.86)";
+    for (const c of clouds) {
+      c.x += c.speed;
+      if (c.x - 100 > width) c.x = -120;
+
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.scale(c.scale, c.scale);
+      ctx.beginPath();
+      ctx.arc(0, 0, 26, 0, Math.PI * 2);
+      ctx.arc(26, -8, 32, 0, Math.PI * 2);
+      ctx.arc(58, -2, 24, 0, Math.PI * 2);
+      ctx.arc(30, 10, 26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawBirds() {
+    ctx.strokeStyle = "#1d3557";
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+
+    for (const b of birds) {
+      b.x += b.speed;
+      b.wingPhase += 0.12;
+      if (b.x - 20 > width) {
+        b.x = -20;
+        b.y = height * (0.1 + Math.random() * 0.22);
+      }
+
+      const flap = Math.sin(b.wingPhase) * (b.size * 0.55);
+      ctx.beginPath();
+      ctx.moveTo(b.x - b.size, b.y + flap);
+      ctx.quadraticCurveTo(b.x - b.size * 0.4, b.y - b.size * 0.4, b.x, b.y);
+      ctx.quadraticCurveTo(b.x + b.size * 0.4, b.y - b.size * 0.4, b.x + b.size, b.y + flap);
+      ctx.stroke();
+    }
+  }
+
+  function drawOcean() {
+    const horizonY = height * 0.42;
+    const shoreY = height * 0.62;
+
+    const oceanGrad = ctx.createLinearGradient(0, horizonY, 0, shoreY);
+    oceanGrad.addColorStop(0, "#0077b6");
+    oceanGrad.addColorStop(0.6, "#00b4d8");
+    oceanGrad.addColorStop(1, "#48cae4");
+    ctx.fillStyle = oceanGrad;
+    ctx.fillRect(0, horizonY, width, shoreY - horizonY + 20);
+
+    // Animated rolling wave lines
+    for (let layer = 0; layer < 4; layer++) {
+      const yBase = horizonY + 24 + layer * ((shoreY - horizonY) / 4.2);
+      ctx.beginPath();
+      ctx.moveTo(0, yBase);
+      for (let x = 0; x <= width; x += 24) {
+        const wave = Math.sin(x * 0.018 + time * (1.2 + layer * 0.25) + layer) * (4 + layer * 1.5);
+        ctx.lineTo(x, yBase + wave);
+      }
+      ctx.strokeStyle = `rgba(255, 255, 255, ${0.22 + layer * 0.12})`;
+      ctx.lineWidth = 2 + layer * 0.5;
+      ctx.stroke();
+    }
+  }
+
+  function drawBeach() {
+    const shoreY = height * 0.60;
+
+    // Wet sand near water
+    ctx.beginPath();
+    ctx.moveTo(0, shoreY);
+    for (let x = 0; x <= width; x += 30) {
+      const curve = Math.sin(x * 0.008 + time * 0.8) * 6;
+      ctx.lineTo(x, shoreY + curve);
+    }
+    ctx.lineTo(width, height);
+    ctx.lineTo(0, height);
+    ctx.closePath();
+
+    const sandGrad = ctx.createLinearGradient(0, shoreY, 0, height);
+    sandGrad.addColorStop(0, "#e6c280");
+    sandGrad.addColorStop(0.18, "#f5deb3");
+    sandGrad.addColorStop(1, "#ebd09c");
+    ctx.fillStyle = sandGrad;
+    ctx.fill();
+
+    // Gentle seafoam along shoreline
+    ctx.beginPath();
+    for (let x = 0; x <= width; x += 24) {
+      const curve = Math.sin(x * 0.008 + time * 0.8) * 6;
+      if (x === 0) ctx.moveTo(x, shoreY + curve);
+      else ctx.lineTo(x, shoreY + curve);
+    }
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+    ctx.lineWidth = 5;
+    ctx.stroke();
+  }
+
+  function drawPalmTrees() {
+    for (const p of palmTrees) {
+      const sway = Math.sin(time * 1.3 + p.phase) * 5;
+      const topX = p.x + sway;
+      const topY = p.y - p.height;
+
+      // Trunk
+      ctx.strokeStyle = "#7f5539";
+      ctx.lineWidth = 7;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.quadraticCurveTo(p.x + sway * 0.4, p.y - p.height * 0.5, topX, topY);
+      ctx.stroke();
+
+      // Fronds
+      ctx.fillStyle = "#2d8a4e";
+      for (let i = 0; i < 5; i++) {
+        const angle = -Math.PI + (i * Math.PI) / 4 + sway * 0.015;
+        ctx.save();
+        ctx.translate(topX, topY);
+        ctx.rotate(angle);
+        ctx.beginPath();
+        ctx.ellipse(20, 0, 22, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawHouses() {
+    for (const h of houses) {
+      // Shadow
+      ctx.fillStyle = "rgba(11, 60, 73, 0.14)";
+      ctx.beginPath();
+      ctx.ellipse(h.x, h.y + h.h * 0.5 + 4, h.w * 0.65, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Walls
+      ctx.fillStyle = h.wallColor;
+      ctx.fillRect(h.x - h.w / 2, h.y - h.h / 2, h.w, h.h);
+
+      // Roof
+      ctx.fillStyle = h.roofColor;
+      ctx.beginPath();
+      ctx.moveTo(h.x - h.w / 2 - 8, h.y - h.h / 2);
+      ctx.lineTo(h.x, h.y - h.h / 2 - 24);
+      ctx.lineTo(h.x + h.w / 2 + 8, h.y - h.h / 2);
+      ctx.closePath();
+      ctx.fill();
+
+      // Door & warm window
+      ctx.fillStyle = "#6f4e37";
+      ctx.fillRect(h.x - 8, h.y + 2, 14, h.h / 2 - 2);
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(h.x + 12, h.y - 6, 10, 10);
+    }
+  }
+
+  function drawMangroveZones() {
+    for (const z of mangroveZones) {
+      if (!z.planted) {
+        // Glowing planting zone indicator
+        const pulse = 0.55 + Math.sin(time * 3) * 0.25;
+        ctx.save();
+        ctx.strokeStyle = `rgba(42, 157, 92, ${pulse})`;
+        ctx.fillStyle = `rgba(46, 196, 182, ${pulse * 0.28})`;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.ellipse(z.x, z.y, z.radius, z.radius * 0.55, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        z.growth = Math.min(1, z.growth + 0.03);
+        const s = z.growth;
+
+        // Mangrove prop roots
+        ctx.strokeStyle = "#5c4033";
+        ctx.lineWidth = 2.5;
+        for (let r = -2; r <= 2; r++) {
+          ctx.beginPath();
+          ctx.moveTo(z.x, z.y - 16 * s);
+          ctx.quadraticCurveTo(z.x + r * 7 * s, z.y - 4 * s, z.x + r * 9 * s, z.y + 6 * s);
+          ctx.stroke();
+        }
+
+        // Lush mangrove canopy
+        ctx.fillStyle = "#1b7a43";
+        ctx.beginPath();
+        ctx.arc(z.x, z.y - 22 * s, 18 * s, 0, Math.PI * 2);
+        ctx.arc(z.x - 12 * s, z.y - 16 * s, 13 * s, 0, Math.PI * 2);
+        ctx.arc(z.x + 12 * s, z.y - 16 * s, 13 * s, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  function animate() {
+    time += 0.016;
+    ctx.clearRect(0, 0, width, height);
+
+    drawSky();
+    drawClouds();
+    drawBirds();
+    drawOcean();
+    drawBeach();
+    drawMangroveZones();
+    drawPalmTrees();
+    drawHouses();
+
+    requestAnimationFrame(animate);
+  }
+
+  window.addEventListener("resize", resize);
+  resize();
+  animate();
+})();

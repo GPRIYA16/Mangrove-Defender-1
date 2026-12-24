@@ -1,0 +1,159 @@
+/**
+ * Procedural Web Audio synthesizer for Mangrove Defender.
+ * Generates peaceful tropical marimba/pad music and gentle ocean wave ambience
+ * without requiring external audio files.
+ */
+class TropicalAudio {
+  constructor() {
+    this.ctx = null;
+    this.masterGain = null;
+    this.isPlaying = false;
+    this.musicTimer = null;
+    this.waveLfo = null;
+    this.noteIndex = 0;
+
+    // Peaceful C major pentatonic scale frequencies (C4, D4, E4, G4, A4, C5, D5, E5)
+    this.melodyNotes = [261.63, 329.63, 392.0, 440.0, 523.25, 440.0, 392.0, 329.63];
+  }
+
+  init() {
+    if (this.ctx) return;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    this.ctx = new AudioCtx();
+
+    this.masterGain = this.ctx.createGain();
+    this.masterGain.gain.value = 0.0;
+    this.masterGain.connect(this.ctx.destination);
+
+    this._setupOceanAmbience();
+  }
+
+  _setupOceanAmbience() {
+    // Create 3 seconds of soft brown-ish noise for ocean surf
+    const bufferSize = this.ctx.sampleRate * 3;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+
+    let lastOut = 0.0;
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+      data[i] = (lastOut + 0.02 * white) / 1.02;
+      lastOut = data[i];
+      data[i] *= 2.5;
+    }
+
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+    noise.loop = true;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 420;
+
+    const oceanGain = this.ctx.createGain();
+    oceanGain.gain.value = 0.18;
+
+    // Slow LFO to simulate gentle rolling waves
+    this.waveLfo = this.ctx.createOscillator();
+    this.waveLfo.type = "sine";
+    this.waveLfo.frequency.value = 0.14; // ~7s wave cycle
+
+    const lfoGain = this.ctx.createGain();
+    lfoGain.gain.value = 0.12;
+
+    this.waveLfo.connect(lfoGain);
+    lfoGain.connect(oceanGain.gain);
+
+    noise.connect(filter);
+    filter.connect(oceanGain);
+    oceanGain.connect(this.masterGain);
+
+    noise.start();
+    this.waveLfo.start();
+  }
+
+  _playMarimbaNote(freq) {
+    if (!this.ctx || !this.isPlaying) return;
+    const now = this.ctx.currentTime;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(0.11, now + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
+
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+
+    osc.start(now);
+    osc.stop(now + 1.45);
+  }
+
+  playPlantSound() {
+    if (!this.ctx || !this.isPlaying) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(392, now);
+    osc.frequency.exponentialRampToValueAtTime(587.33, now + 0.16);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(0.14, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.36);
+  }
+
+  start() {
+    this.init();
+    if (this.ctx.state === "suspended") {
+      this.ctx.resume();
+    }
+    this.isPlaying = true;
+    this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
+    this.masterGain.gain.linearRampToValueAtTime(0.75, this.ctx.currentTime + 0.6);
+
+    if (!this.musicTimer) {
+      this._playMarimbaNote(this.melodyNotes[this.noteIndex]);
+      this.musicTimer = setInterval(() => {
+        this.noteIndex = (this.noteIndex + 1) % this.melodyNotes.length;
+        // Occasional gentle rest for a relaxed tropical feel
+        if (Math.random() > 0.18) {
+          this._playMarimbaNote(this.melodyNotes[this.noteIndex]);
+        }
+      }, 950);
+    }
+  }
+
+  stop() {
+    this.isPlaying = false;
+    if (this.ctx && this.masterGain) {
+      this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.masterGain.gain.linearRampToValueAtTime(0.0, this.ctx.currentTime + 0.35);
+    }
+    if (this.musicTimer) {
+      clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+  }
+
+  toggle() {
+    if (this.isPlaying) {
+      this.stop();
+    } else {
+      this.start();
+    }
+    return this.isPlaying;
+  }
+}
+
+window.tropicalAudio = new TropicalAudio();

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mangrove Defender — Protect the Tropical Coastline</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="coastCanvas" aria-label="2D Tropical Coastal Environment"></canvas>
+
+    <!-- Top-right Sound Toggle (always accessible) -->
+    <button id="soundToggle" class="sound-btn" type="button" aria-label="Toggle sound" aria-pressed="false" title="Toggle Music & Ocean Ambience">
+      <svg id="soundIconOn" class="sound-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+      </svg>
+      <svg id="soundIconOff" class="sound-icon hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <line x1="23" y1="9" x2="17" y2="15"></line>
+        <line x1="17" y1="9" x2="23" y2="15"></line>
+      </svg>
+      <span id="soundLabel" class="sound-label">Sound: Off</span>
+    </button>
+
+    <!-- Title / Start Screen Overlay -->
+    <main id="titleOverlay" class="overlay">
+      <section class="hero-card" role="dialog" aria-labelledby="gameTitle">
+        <div class="badge">Coastal Conservation</div>
+        <h1 id="gameTitle" class="title">Mangrove Defender</h1>
+        <p class="objective">
+          Protect the tropical coastline and its seaside village from rising tides and storm surges.
+          Plant and nurture living mangrove forests along the shore to absorb wave energy, shelter wildlife, and keep the beach safe.
+        </p>
+
+        <div class="actions">
+          <button id="startBtn" class="btn btn-primary" type="button">
+            <span class="play-icon-wrap" aria-hidden="true">
+              <svg class="play-icon" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M8 5.14v14l11-7-11-7z" />
+              </svg>
+            </span>
+            <span>Start</span>
+          </button>
+
+          <button id="howToPlayBtn" class="btn btn-secondary" type="button">
+            How to Play
+          </button>
+        </div>
+
+        <p class="audio-hint">Click <strong>Start</strong> or <strong>Sound</strong> to begin peaceful tropical music &amp; ocean ambience.</p>
+      </section>
+    </main>
+
+    <!-- How to Play Modal -->
+    <div id="howToPlayModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="howToTitle">
+      <div class="modal-card">
+        <button id="closeModalBtn" class="close-btn" type="button" aria-label="Close How to Play">&times;</button>
+        <h2 id="howToTitle">How to Play</h2>
+        <ul class="instructions">
+          <li>
+            <strong>1. Survey the Coastline:</strong> Watch the incoming ocean waves approaching the sandy beach and coastal houses.
+          </li>
+          <li>
+            <strong>2. Plant Mangroves:</strong> Click or tap any glowing <em>Mangrove Planting Zone</em> along the shoreline to plant a mangrove sapling.
+          </li>
+          <li>
+            <strong>3. Protect the Village:</strong> Mature mangroves slow down and absorb wave energy before it reaches the houses.
+          </li>
+          <li>
+            <strong>4. Keep the Balance:</strong> Listen to the ocean ambience, enjoy the tropical breeze, and keep your coastline thriving!
+          </li>
+        </ul>
+        <button id="modalGotItBtn" class="btn btn-primary modal-ok" type="button">Got It</button>
+      </div>
+    </div>
+
+    <!-- In-Game HUD (shown after clicking Start) -->
+    <header id="gameHud" class="hud hidden">
+      <div class="hud-pill">
+        <span class="hud-label">Mangroves Planted</span>
+        <strong id="mangroveCount">0</strong>
+      </div>
+      <div class="hud-pill">
+        <span class="hud-label">Coastline Health</span>
+        <strong id="coastHealth">100%</strong>
+      </div>
+      <button id="backToTitleBtn" class="btn btn-small" type="button">Menu</button>
+    </header>
+
+    <div id="gameHint" class="game-hint hidden">
+      Click any glowing shoreline zone to plant a mangrove!
+    </div>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
