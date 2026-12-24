@@ -256,6 +256,24 @@ class TropicalAudio {
     });
   }
 
+  playZoneWarningSound(zoneIndex) {
+    if (!this.ctx || !this.isPlaying) return;
+    const freqs = [392.0, 493.88, 587.33]; // Distinct tone per zone
+    const freq = freqs[zoneIndex % freqs.length];
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(0.14, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.26);
+  }
+
   playWaveBlockSound() {
     if (!this.ctx || !this.isPlaying) return;
     const now = this.ctx.currentTime;

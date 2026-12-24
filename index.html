@@ -147,6 +147,25 @@
       Drag a Mangrove Sapling onto any glowing shoreline zone!
     </div>
 
+    <!-- Interactive Protection Zone Selector & Meters -->
+    <div id="zoneBar" class="zone-bar hidden" aria-label="Coastal Protection Zones">
+      <button class="zone-pill active" data-zone="0" type="button">
+        <span>🏘️ Village</span>
+        <div class="meter-track"><div id="zoneBar0" class="meter-fill health-fill" style="width: 100%"></div></div>
+        <strong id="zoneHp0">100%</strong>
+      </button>
+      <button class="zone-pill" data-zone="1" type="button">
+        <span>🦜 Wildlife</span>
+        <div class="meter-track"><div id="zoneBar1" class="meter-fill health-fill" style="width: 100%"></div></div>
+        <strong id="zoneHp1">100%</strong>
+      </button>
+      <button class="zone-pill" data-zone="2" type="button">
+        <span>🎣 Fishing</span>
+        <div class="meter-track"><div id="zoneBar2" class="meter-fill health-fill" style="width: 100%"></div></div>
+        <strong id="zoneHp2">100%</strong>
+      </button>
+    </div>
+
     <!-- Animated Planting Countdown Banner -->
     <div id="prepBanner" class="game-hint hidden" style="bottom: auto; top: 74px; background: rgba(255, 243, 220, 0.94); border-color: #f59e0b;">
       Plant <strong id="prepGoal">3</strong> Mangroves before storm begins: <strong id="prepTimer">12s</strong>

@@ -40,6 +40,10 @@
   const prepTimerEl = document.getElementById("prepTimer");
   const timeExpiredModal = document.getElementById("timeExpiredModal");
   const retryExpiredBtn = document.getElementById("retryExpiredBtn");
+  const zoneBar = document.getElementById("zoneBar");
+  const zonePills = zoneBar.querySelectorAll(".zone-pill");
+  const zoneNames = ["Village Zone", "Wildlife Zone", "Fishing Zone"];
+  let selectedZoneFilter = 0;
   const saplingTray = document.getElementById("saplingTray");
   const saplingItem = document.getElementById("saplingItem");
   const plantBestBtn = document.getElementById("plantBestBtn");
@@ -213,6 +217,15 @@
     if (houses.length > 0) {
       const avgHouseHp = houses.reduce((sum, h) => sum + h.hp, 0) / houses.length;
       coastHealth = Math.round((avgHouseHp + shorelineHealth) / 2);
+      houses.forEach((h, idx) => {
+        const bar = document.getElementById(`zoneBar${idx}`);
+        const txt = document.getElementById(`zoneHp${idx}`);
+        if (bar && txt) {
+          bar.style.width = `${Math.max(0, h.hp)}%`;
+          bar.style.background = h.hp > 60 ? "#22c55e" : h.hp > 30 ? "#f59e0b" : "#ef4444";
+          txt.textContent = `${Math.round(h.hp)}%`;
+        }
+      });
     }
     coastHealthEl.textContent = `${Math.round(coastHealth)}%`;
     coastHealthBar.style.width = `${Math.max(0, coastHealth)}%`;
@@ -251,6 +264,7 @@
     titleOverlay.classList.add("hidden");
     gameHud.classList.remove("hidden");
     saplingTray.classList.remove("hidden");
+    zoneBar.classList.remove("hidden");
     gameHint.classList.remove("hidden");
     canvas.classList.add("planting-cursor");
 
@@ -268,6 +282,7 @@
     titleOverlay.classList.remove("hidden");
     gameHud.classList.add("hidden");
     saplingTray.classList.add("hidden");
+    zoneBar.classList.add("hidden");
     gameHint.classList.add("hidden");
     canvas.classList.remove("planting-cursor");
   });
@@ -323,6 +338,15 @@
 
     performanceModal.classList.remove("hidden");
   }
+
+  zonePills.forEach((pill) => {
+    pill.addEventListener("click", () => {
+      selectedZoneFilter = Number(pill.dataset.zone);
+      zonePills.forEach((p) => p.classList.remove("active"));
+      pill.classList.add("active");
+      window.tropicalAudio.playSelectSound();
+    });
+  });
 
   pauseBtn.addEventListener("click", () => {
     if (!isPlaying || levelCompleted) return;
@@ -1095,12 +1119,14 @@
           const coverage = mangroveZones.filter((z) => z.planted).length / Math.max(1, mangroveZones.length);
           const damage = Math.max(3, Math.round(14 * (1 - coverage * 0.65)));
 
+          const nearestIdx = houses.indexOf(nearest);
           nearest.hp = Math.max(0, nearest.hp - damage);
           shorelineHealth = Math.max(0, shorelineHealth - Math.round(damage * 0.7));
           nearest.shakeTimer = 0.45;
           nearest.warningTimer = 1.8;
           multiplier = 1.0;
           window.tropicalAudio.playWaveHitHouseSound();
+          if (nearestIdx >= 0) window.tropicalAudio.playZoneWarningSound(nearestIdx);
 
           confirmations.push({
             x: nearest.x,
