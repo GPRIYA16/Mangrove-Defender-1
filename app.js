@@ -337,7 +337,23 @@
   function showPerformanceScreen() {
     if (levelCompleted) return;
     levelCompleted = true;
+    window.tropicalAudio.stormMode = false;
     window.tropicalAudio.playVictoryMusic();
+
+    // Animated victory confetti/sparkle burst
+    for (let i = 0; i < 36; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const spd = 2 + Math.random() * 4;
+      particles.push({
+        x: width / 2,
+        y: height * 0.45,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd - 2,
+        life: 1.4,
+        color: ["#fbbf24", "#2ec4b6", "#ff7b54", "#22c55e"][i % 4],
+        size: 4 + Math.random() * 4,
+      });
+    }
 
     const stars = coastHealth >= 80 ? 3 : coastHealth >= 50 ? 2 : 1;
     const housesIntact = houses.filter((h) => h.hp > 0).length;
@@ -994,6 +1010,7 @@
 
         if (plantedCount >= requiredMangroves) {
           inPrepPhase = false;
+          window.tropicalAudio.stormMode = true;
           prepBanner.classList.add("hidden");
           stormWarningBanner.classList.remove("hidden");
           window.tropicalAudio.playStormAlarmSound();

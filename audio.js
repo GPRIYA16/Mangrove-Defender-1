@@ -14,6 +14,8 @@ class TropicalAudio {
 
     // Peaceful C major pentatonic scale frequencies (C4, D4, E4, G4, A4, C5, D5, E5)
     this.melodyNotes = [261.63, 329.63, 392.0, 440.0, 523.25, 440.0, 392.0, 329.63];
+    this.stormNotes = [220.0, 261.63, 293.66, 329.63, 392.0, 329.63, 293.66, 261.63];
+    this.stormMode = false;
   }
 
   init() {
@@ -556,12 +558,12 @@ class TropicalAudio {
     if (!this.musicTimer) {
       this._playMarimbaNote(this.melodyNotes[this.noteIndex]);
       this.musicTimer = setInterval(() => {
-        this.noteIndex = (this.noteIndex + 1) % this.melodyNotes.length;
-        // Occasional gentle rest for a relaxed tropical feel
-        if (Math.random() > 0.18) {
-          this._playMarimbaNote(this.melodyNotes[this.noteIndex]);
+        const scale = this.stormMode ? this.stormNotes : this.melodyNotes;
+        this.noteIndex = (this.noteIndex + 1) % scale.length;
+        if (Math.random() > (this.stormMode ? 0.05 : 0.18)) {
+          this._playMarimbaNote(scale[this.noteIndex]);
         }
-      }, 950);
+      }, this.stormMode ? 620 : 950);
     }
   }
 
