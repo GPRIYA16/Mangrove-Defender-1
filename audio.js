@@ -231,6 +231,23 @@ class TropicalAudio {
     });
   }
 
+  playRisingWaterSound() {
+    if (!this.ctx || !this.isPlaying) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(110, now);
+    osc.frequency.linearRampToValueAtTime(165, now + 0.45);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(0.14, now + 0.15);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.52);
+  }
+
   playPlantSound() {
     if (!this.ctx || !this.isPlaying) return;
     const now = this.ctx.currentTime;

@@ -17,6 +17,9 @@
   const gameHint = document.getElementById("gameHint");
   const mangroveCountEl = document.getElementById("mangroveCount");
   const coastHealthEl = document.getElementById("coastHealth");
+  const coastHealthBar = document.getElementById("coastHealthBar");
+  const waterLevelFill = document.getElementById("waterLevelFill");
+  const waterWarningIcon = document.getElementById("waterWarningIcon");
   const waveTimerEl = document.getElementById("waveTimer");
   const scoreValueEl = document.getElementById("scoreValue");
   const multiplierBadgeEl = document.getElementById("multiplierBadge");
@@ -39,6 +42,8 @@
   let time = 0;
   let isPlaying = false;
   let coastHealth = 100;
+  let waterLevel = 35;
+  let lastWaterSoundLevel = 35;
   let waveTimeLeft = 60;
   let score = 0;
   let multiplier = 1.0;
@@ -163,6 +168,10 @@
       coastHealth = Math.round(avgHp);
     }
     coastHealthEl.textContent = `${Math.round(coastHealth)}%`;
+    coastHealthBar.style.width = `${Math.max(0, coastHealth)}%`;
+    coastHealthBar.style.background = coastHealth > 60 ? "#22c55e" : coastHealth > 30 ? "#f59e0b" : "#ef4444";
+    waterLevelFill.style.width = `${Math.min(100, Math.max(0, waterLevel))}%`;
+    waterWarningIcon.classList.toggle("hidden", waterLevel < 65);
     waveTimerEl.textContent = `${Math.max(0, Math.ceil(waveTimeLeft))}s`;
     scoreValueEl.textContent = String(score);
     multiplierBadgeEl.textContent = `x${multiplier.toFixed(1)}`;
@@ -215,6 +224,8 @@
     currentLevel = levelNum;
     levelCompleted = false;
     waveTimeLeft = 60;
+    waterLevel = 35;
+    lastWaterSoundLevel = 35;
     saplingInventory = 6;
     incomingWaves.length = 0;
     performanceModal.classList.add("hidden");
@@ -447,9 +458,14 @@
     }
   }
 
+  function getShoreY() {
+    // Ocean rises slightly as waterLevel increases
+    return height * (0.58 + (waterLevel - 35) * 0.0008);
+  }
+
   function drawOcean() {
     const horizonY = height * 0.42;
-    const shoreY = height * 0.62;
+    const shoreY = getShoreY() + 12;
 
     const oceanGrad = ctx.createLinearGradient(0, horizonY, 0, shoreY);
     oceanGrad.addColorStop(0, "#0077b6");
@@ -474,7 +490,7 @@
   }
 
   function drawBeach() {
-    const shoreY = height * 0.60;
+    const shoreY = getShoreY();
 
     // Wet sand near water
     ctx.beginPath();
@@ -698,11 +714,11 @@
     incomingWaves.push({
       x,
       y: height * 0.44,
-      width: 56 + Math.random() * 26,
-      speed: 0.75 + Math.random() * 0.35,
-      amplitude: 1.0,
+      width: 68 + Math.random() * 28,
+      speed: 1.05 + Math.random() * 0.4,
+      amplitude: 1.25,
       slowed: false,
-      alpha: 0.9,
+      alpha: 0.92,
     });
   }
 
@@ -803,10 +819,19 @@
       }
     }
 
-    // Countdown timer during active play
+    // Countdown timer & rising water level during active play
     if (isPlaying && waveTimeLeft > 0 && !levelCompleted) {
       waveTimeLeft = Math.max(0, waveTimeLeft - 0.016);
-      waveTimerEl.textContent = `${Math.ceil(waveTimeLeft)}s`;
+      const plantedCount = mangroveZones.filter((z) => z.planted).length;
+      const riseRate = Math.max(0.25, 0.95 - plantedCount * 0.1);
+      waterLevel = Math.min(95, waterLevel + riseRate * 0.016);
+
+      if (waterLevel - lastWaterSoundLevel >= 12) {
+        lastWaterSoundLevel = waterLevel;
+        window.tropicalAudio.playRisingWaterSound();
+      }
+
+      updateHud();
       if (waveTimeLeft === 0) {
         showPerformanceScreen();
       }

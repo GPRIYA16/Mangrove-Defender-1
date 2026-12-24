@@ -457,3 +457,31 @@ body {
   color: #244752;
   margin-bottom: 22px;
 }
+
+.meter-track {
+  width: 68px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(11, 60, 73, 0.16);
+  overflow: hidden;
+}
+
+.meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease, background 0.25s ease;
+}
+
+.health-fill {
+  background: #22c55e;
+}
+
+.water-fill {
+  background: linear-gradient(90deg, #00b4d8, #0077b6);
+}
+
+.water-warning {
+  color: #ef4444;
+  font-size: 1rem;
+  animation: pulsePlay 1s ease-in-out infinite;
+}
