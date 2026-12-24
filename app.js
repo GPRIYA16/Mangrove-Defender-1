@@ -21,6 +21,7 @@
   const continueBtn = document.getElementById("continueBtn");
   const saplingTray = document.getElementById("saplingTray");
   const saplingItem = document.getElementById("saplingItem");
+  const plantBestBtn = document.getElementById("plantBestBtn");
   const saplingInventoryEl = document.getElementById("saplingInventory");
   const dragGhost = document.getElementById("dragGhost");
 
@@ -29,10 +30,11 @@
   let time = 0;
   let isPlaying = false;
   let coastHealth = 100;
-  let saplingInventory = 6;
+  let saplingInventory = 8;
   let saplingSelected = true;
   let isDraggingSapling = false;
   let hoveredZone = null;
+  let pointerPos = { x: -100, y: -100, active: false };
 
   // Scene entities
   const clouds = [];
@@ -104,19 +106,32 @@
       });
     }
 
-    // Mangrove planting zones along the shoreline
+    // Multiple strategic mangrove planting zones (front-line + buffer row)
     const prevPlanted = mangroveZones.map((z) => z.planted);
     mangroveZones.length = 0;
-    const zoneCount = width < 650 ? 4 : 6;
-    for (let i = 0; i < zoneCount; i++) {
-      const zx = width * (0.14 + (i * 0.72) / (zoneCount - 1));
-      const zy = height * 0.60 + Math.sin(i * 1.2) * 8;
+    const frontCount = width < 650 ? 4 : 6;
+    for (let i = 0; i < frontCount; i++) {
+      const zx = width * (0.14 + (i * 0.72) / (frontCount - 1));
+      const zy = height * 0.58 + Math.sin(i * 1.2) * 6;
       mangroveZones.push({
         x: zx,
         y: zy,
-        radius: 26,
+        radius: 25,
         planted: prevPlanted[i] || false,
         growth: prevPlanted[i] ? 1 : 0,
+      });
+    }
+    const backCount = width < 650 ? 2 : 3;
+    for (let i = 0; i < backCount; i++) {
+      const zx = width * (0.26 + (i * 0.48) / Math.max(1, backCount - 1));
+      const zy = height * 0.65;
+      const idx = frontCount + i;
+      mangroveZones.push({
+        x: zx,
+        y: zy,
+        radius: 24,
+        planted: prevPlanted[idx] || false,
+        growth: prevPlanted[idx] ? 1 : 0,
       });
     }
     updateHud();
@@ -251,24 +266,37 @@
     return true;
   }
 
-  // Sapling drag-and-drop
+  // Sapling drag-and-drop & strategic placement
   saplingItem.addEventListener("pointerdown", (e) => {
     if (!isPlaying || saplingInventory <= 0) return;
     saplingSelected = true;
     isDraggingSapling = true;
-    window.tropicalAudio.playButtonClick();
+    window.tropicalAudio.playSelectSound();
     dragGhost.style.left = `${e.clientX}px`;
     dragGhost.style.top = `${e.clientY}px`;
     dragGhost.classList.remove("hidden");
     updateHud();
   });
 
+  plantBestBtn.addEventListener("click", () => {
+    if (!isPlaying || saplingInventory <= 0) return;
+    window.tropicalAudio.playSelectSound();
+    const openZone = mangroveZones.find((z) => !z.planted);
+    if (openZone) {
+      plantAtZone(openZone);
+    }
+  });
+
   window.addEventListener("pointermove", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    pointerPos = { x: mx, y: my, active: isPlaying && (isDraggingSapling || saplingSelected) };
+    hoveredZone = isPlaying ? findZoneAt(mx, my) : null;
+
     if (!isDraggingSapling) return;
     dragGhost.style.left = `${e.clientX}px`;
     dragGhost.style.top = `${e.clientY}px`;
-    const rect = canvas.getBoundingClientRect();
-    hoveredZone = findZoneAt(e.clientX - rect.left, e.clientY - rect.top);
   });
 
   window.addEventListener("pointerup", (e) => {
@@ -476,16 +504,16 @@
   function drawMangroveZones() {
     for (const z of mangroveZones) {
       if (!z.planted) {
-        // Glowing planting zone indicator
+        // Green indicator for valid planting zones
         const isHovered = hoveredZone === z;
-        const pulse = isHovered ? 0.95 : 0.55 + Math.sin(time * 3) * 0.25;
+        const pulse = isHovered ? 0.98 : 0.6 + Math.sin(time * 3) * 0.25;
         ctx.save();
-        ctx.strokeStyle = `rgba(42, 157, 92, ${pulse})`;
-        ctx.fillStyle = `rgba(46, 196, 182, ${isHovered ? 0.48 : pulse * 0.28})`;
-        ctx.lineWidth = isHovered ? 3 : 2;
+        ctx.strokeStyle = isHovered ? `rgba(34, 197, 94, ${pulse})` : `rgba(42, 157, 92, ${pulse})`;
+        ctx.fillStyle = isHovered ? "rgba(34, 197, 94, 0.38)" : `rgba(46, 196, 182, ${pulse * 0.25})`;
+        ctx.lineWidth = isHovered ? 3.2 : 2;
         ctx.setLineDash([5, 4]);
         ctx.beginPath();
-        ctx.ellipse(z.x, z.y, z.radius * (isHovered ? 1.12 : 1), z.radius * 0.55 * (isHovered ? 1.12 : 1), 0, 0, Math.PI * 2);
+        ctx.ellipse(z.x, z.y, z.radius * (isHovered ? 1.15 : 1), z.radius * 0.55 * (isHovered ? 1.15 : 1), 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
         ctx.restore();
@@ -552,6 +580,19 @@
       ctx.fillText(c.text, c.x, c.y);
     }
     ctx.globalAlpha = 1;
+
+    // Red indicator when hovering an invalid location while placing a sapling
+    if (pointerPos.active && saplingInventory > 0 && (!hoveredZone || hoveredZone.planted)) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(239, 68, 68, 0.85)";
+      ctx.fillStyle = "rgba(239, 68, 68, 0.18)";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(pointerPos.x, pointerPos.y, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   function spawnIncomingWave() {
