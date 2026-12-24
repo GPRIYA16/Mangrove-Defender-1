@@ -47,6 +47,7 @@
   let isPlaying = false;
   let isPaused = false;
   let coastHealth = 100;
+  let shorelineHealth = 100;
   let waterLevel = 35;
   let lastWaterSoundLevel = 35;
   let waveTimeLeft = 60;
@@ -172,8 +173,8 @@
     const planted = mangroveZones.filter((z) => z.planted).length;
     mangroveCountEl.textContent = `${planted} / ${mangroveZones.length}`;
     if (houses.length > 0) {
-      const avgHp = houses.reduce((sum, h) => sum + h.hp, 0) / houses.length;
-      coastHealth = Math.round(avgHp);
+      const avgHouseHp = houses.reduce((sum, h) => sum + h.hp, 0) / houses.length;
+      coastHealth = Math.round((avgHouseHp + shorelineHealth) / 2);
     }
     coastHealthEl.textContent = `${Math.round(coastHealth)}%`;
     coastHealthBar.style.width = `${Math.max(0, coastHealth)}%`;
@@ -240,6 +241,7 @@
     waveTimeLeft = 60;
     waveGroupIndex = 1;
     groupCountdown = 3.5;
+    shorelineHealth = 100;
     waterLevel = 35;
     lastWaterSoundLevel = 35;
     saplingInventory = 4;
@@ -333,7 +335,8 @@
     zone.planted = true;
     zone.growth = 0.05;
     saplingInventory -= 1;
-    coastHealth = Math.min(100, coastHealth + 5);
+    shorelineHealth = Math.min(100, shorelineHealth + 4);
+    updateHud();
 
     window.tropicalAudio.playDigSound();
     setTimeout(() => window.tropicalAudio.playPlantSound(), 110);
@@ -353,11 +356,11 @@
       });
     }
 
-    // Visual confirmation floating text
+    // Visual confirmation & repair notification
     confirmations.push({
       x: zone.x,
       y: zone.y - 36,
-      text: "✓ Mangrove Planted!",
+      text: "✓ Mangrove Planted! (+4 Shore)",
       alpha: 1,
     });
 
@@ -900,11 +903,22 @@
               nearest = h;
             }
           }
-          nearest.hp = Math.max(0, nearest.hp - 12);
+          const coverage = mangroveZones.filter((z) => z.planted).length / Math.max(1, mangroveZones.length);
+          const damage = Math.max(3, Math.round(14 * (1 - coverage * 0.65)));
+
+          nearest.hp = Math.max(0, nearest.hp - damage);
+          shorelineHealth = Math.max(0, shorelineHealth - Math.round(damage * 0.7));
           nearest.shakeTimer = 0.45;
           nearest.warningTimer = 1.8;
           multiplier = 1.0;
           window.tropicalAudio.playWaveHitHouseSound();
+
+          confirmations.push({
+            x: nearest.x,
+            y: nearest.y - 46,
+            text: `-${damage} HP`,
+            alpha: 1.1,
+          });
           updateHud();
         }
         incomingWaves.splice(i, 1);
