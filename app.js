@@ -187,6 +187,8 @@
         radius: 25,
         planted: prevPlanted[i] || false,
         unavailable: false,
+        hp: 100,
+        maxHp: 100,
         growth: prevPlanted[i] ? 1 : 0,
       });
     }
@@ -206,6 +208,8 @@
         radius: 24,
         planted: prevPlanted[idx] || false,
         unavailable: false,
+        hp: 100,
+        maxHp: 100,
         growth: prevPlanted[idx] ? 1 : 0,
       });
     }
@@ -408,6 +412,7 @@
   function plantAtZone(zone) {
     if (!zone || zone.planted || zone.unavailable || saplingInventory <= 0) return false;
     zone.planted = true;
+    zone.hp = 100;
     zone.growth = 0.05;
     saplingInventory -= 1;
     shorelineHealth = Math.min(100, shorelineHealth + 4);
@@ -825,7 +830,12 @@
         ctx.restore();
       } else {
         z.growth = Math.min(1, z.growth + 0.03);
+        // Gradual tree recovery animation
+        if (isPlaying && !isPaused && z.hp < z.maxHp) {
+          z.hp = Math.min(z.maxHp, z.hp + 0.025);
+        }
         const s = z.growth;
+        const hpRatio = z.hp / z.maxHp;
 
         // Mangrove prop roots
         ctx.strokeStyle = "#5c4033";
@@ -837,13 +847,29 @@
           ctx.stroke();
         }
 
-        // Lush mangrove canopy
-        ctx.fillStyle = "#1b7a43";
+        // Lush or weakened mangrove canopy
+        ctx.fillStyle = hpRatio > 0.5 ? "#1b7a43" : "#6b8e23";
         ctx.beginPath();
         ctx.arc(z.x, z.y - 22 * s, 18 * s, 0, Math.PI * 2);
         ctx.arc(z.x - 12 * s, z.y - 16 * s, 13 * s, 0, Math.PI * 2);
         ctx.arc(z.x + 12 * s, z.y - 16 * s, 13 * s, 0, Math.PI * 2);
         ctx.fill();
+
+        // Mangrove health indicator & damaged-tree icon
+        if (hpRatio < 1) {
+          const bw = 32;
+          const bx = z.x - bw / 2;
+          const by = z.y - 44 * s;
+          ctx.fillStyle = "rgba(11, 60, 73, 0.55)";
+          ctx.fillRect(bx - 1, by - 1, bw + 2, 6);
+          ctx.fillStyle = hpRatio > 0.5 ? "#22c55e" : "#f59e0b";
+          ctx.fillRect(bx, by, bw * hpRatio, 4);
+          if (hpRatio <= 0.5) {
+            ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
+            ctx.textAlign = "center";
+            ctx.fillText("🩹", z.x, by - 4);
+          }
+        }
       }
     }
   }
@@ -1026,6 +1052,21 @@
               window.tropicalAudio.playSplashSound();
             }
             window.tropicalAudio.playWaveBlockSound();
+
+            // Weaken mangrove after repeated wave attacks
+            z.hp -= w.isStormWave ? 35 : 20;
+            if (z.hp <= 0) {
+              z.planted = false;
+              z.growth = 0;
+              z.hp = 100;
+              confirmations.push({
+                x: z.x,
+                y: z.y - 24,
+                text: "Tree Lost! Replant",
+                alpha: 1.1,
+              });
+              updateHud();
+            }
 
             // Water splash droplets
             for (let p = 0; p < 10; p++) {
