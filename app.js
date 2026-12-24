@@ -725,12 +725,42 @@
   }
 
   function spawnIncomingWave() {
-    const x = width * (0.12 + Math.random() * 0.76);
+    const dirs = ["left", "right", "diagonal-left", "diagonal-right"];
+    const dir = dirs[Math.floor(Math.random() * dirs.length)];
+    const baseSpeed = 1.05 + Math.random() * 0.38;
+
+    let x = width * (0.2 + Math.random() * 0.6);
+    let y = height * 0.43;
+    let vx = 0;
+    let vy = baseSpeed;
+
+    if (dir === "left") {
+      x = width * 0.08;
+      y = height * (0.46 + Math.random() * 0.08);
+      vx = baseSpeed * 0.72;
+      vy = baseSpeed * 0.68;
+    } else if (dir === "right") {
+      x = width * 0.92;
+      y = height * (0.46 + Math.random() * 0.08);
+      vx = -baseSpeed * 0.72;
+      vy = baseSpeed * 0.68;
+    } else if (dir === "diagonal-left") {
+      x = width * (0.18 + Math.random() * 0.25);
+      vx = baseSpeed * 0.45;
+      vy = baseSpeed * 0.88;
+    } else {
+      x = width * (0.57 + Math.random() * 0.25);
+      vx = -baseSpeed * 0.45;
+      vy = baseSpeed * 0.88;
+    }
+
     incomingWaves.push({
       x,
-      y: height * 0.44,
-      width: 68 + Math.random() * 28,
-      speed: 1.05 + Math.random() * 0.4,
+      y,
+      vx,
+      vy,
+      angle: Math.atan2(vy, vx),
+      width: 68 + Math.random() * 26,
       amplitude: 1.25,
       slowed: false,
       alpha: 0.92,
@@ -748,14 +778,16 @@
 
     for (let i = incomingWaves.length - 1; i >= 0; i--) {
       const w = incomingWaves[i];
-      w.y += w.speed;
+      w.x += w.vx;
+      w.y += w.vy;
 
       // Check collision with planted mangrove barriers
       if (!w.slowed) {
         for (const z of mangroveZones) {
-          if (z.planted && Math.abs(w.x - z.x) < w.width * 0.65 && Math.abs(w.y - z.y) < 16) {
+          if (z.planted && Math.abs(w.x - z.x) < w.width * 0.65 && Math.abs(w.y - z.y) < 18) {
             w.slowed = true;
-            w.speed *= 0.32;
+            w.vx *= 0.32;
+            w.vy *= 0.32;
             w.amplitude = 0.45;
             window.tropicalAudio.playSplashSound();
 
@@ -794,8 +826,10 @@
         w.alpha -= 0.012;
       }
 
-      // Draw animated wave crest
+      // Draw animated wave crest oriented perpendicular to movement
       ctx.save();
+      ctx.translate(w.x, w.y);
+      ctx.rotate(w.angle - Math.PI / 2);
       ctx.globalAlpha = Math.max(0, w.alpha);
       ctx.strokeStyle = w.slowed ? "#90e0ef" : "#ffffff";
       ctx.lineWidth = w.slowed ? 2.2 : 3.5;
@@ -803,11 +837,23 @@
       ctx.beginPath();
       const half = w.width / 2;
       for (let dx = -half; dx <= half; dx += 8) {
-        const wy = w.y + Math.sin(dx * 0.14 + time * 5) * (4 * w.amplitude);
-        if (dx === -half) ctx.moveTo(w.x + dx, wy);
-        else ctx.lineTo(w.x + dx, wy);
+        const wy = Math.sin(dx * 0.14 + time * 5) * (4 * w.amplitude);
+        if (dx === -half) ctx.moveTo(dx, wy);
+        else ctx.lineTo(dx, wy);
       }
       ctx.stroke();
+
+      // Animated directional arrow & warning indicator ahead of unblocked waves
+      if (!w.slowed) {
+        const arrowOffset = 18 + Math.sin(time * 7) * 4;
+        ctx.fillStyle = "rgba(255, 214, 102, 0.92)";
+        ctx.beginPath();
+        ctx.moveTo(0, arrowOffset + 9);
+        ctx.lineTo(-7, arrowOffset);
+        ctx.lineTo(7, arrowOffset);
+        ctx.closePath();
+        ctx.fill();
+      }
       ctx.restore();
 
       // Remove faded or shoreline-reaching waves
