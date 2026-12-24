@@ -42,6 +42,8 @@
   const palmTrees = [];
   const particles = [];
   const confirmations = [];
+  const incomingWaves = [];
+  let waveSpawnTimer = 0;
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -552,6 +554,99 @@
     ctx.globalAlpha = 1;
   }
 
+  function spawnIncomingWave() {
+    const x = width * (0.12 + Math.random() * 0.76);
+    incomingWaves.push({
+      x,
+      y: height * 0.44,
+      width: 56 + Math.random() * 26,
+      speed: 0.75 + Math.random() * 0.35,
+      amplitude: 1.0,
+      slowed: false,
+      alpha: 0.9,
+    });
+  }
+
+  function updateAndDrawIncomingWaves() {
+    waveSpawnTimer += 0.016;
+    if (waveSpawnTimer > 2.4) {
+      waveSpawnTimer = 0;
+      if (incomingWaves.length < 5) spawnIncomingWave();
+    }
+
+    const houseLineY = height * 0.72;
+
+    for (let i = incomingWaves.length - 1; i >= 0; i--) {
+      const w = incomingWaves[i];
+      w.y += w.speed;
+
+      // Check collision with planted mangrove barriers
+      if (!w.slowed) {
+        for (const z of mangroveZones) {
+          if (z.planted && Math.abs(w.x - z.x) < w.width * 0.65 && Math.abs(w.y - z.y) < 16) {
+            w.slowed = true;
+            w.speed *= 0.32;
+            w.amplitude = 0.45;
+            window.tropicalAudio.playSplashSound();
+
+            // Water splash droplets
+            for (let p = 0; p < 10; p++) {
+              const angle = -Math.PI + Math.random() * Math.PI;
+              const spd = 1 + Math.random() * 2;
+              particles.push({
+                x: w.x + (Math.random() * 20 - 10),
+                y: w.y,
+                vx: Math.cos(angle) * spd,
+                vy: Math.sin(angle) * spd - 0.6,
+                life: 0.9,
+                color: "#caf0f8",
+                size: 2.5 + Math.random() * 2.5,
+              });
+            }
+
+            // Floating protection score indicator
+            confirmations.push({
+              x: z.x,
+              y: z.y - 42,
+              text: "+10 Protected!",
+              alpha: 1,
+            });
+            break;
+          }
+        }
+      }
+
+      if (w.slowed) {
+        w.alpha -= 0.012;
+      }
+
+      // Draw animated wave crest
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, w.alpha);
+      ctx.strokeStyle = w.slowed ? "#90e0ef" : "#ffffff";
+      ctx.lineWidth = w.slowed ? 2.2 : 3.5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      const half = w.width / 2;
+      for (let dx = -half; dx <= half; dx += 8) {
+        const wy = w.y + Math.sin(dx * 0.14 + time * 5) * (4 * w.amplitude);
+        if (dx === -half) ctx.moveTo(w.x + dx, wy);
+        else ctx.lineTo(w.x + dx, wy);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // Remove faded or shoreline-reaching waves
+      if (w.alpha <= 0 || w.y >= houseLineY) {
+        if (!w.slowed && isPlaying && w.y >= houseLineY) {
+          coastHealth = Math.max(0, coastHealth - 4);
+          updateHud();
+        }
+        incomingWaves.splice(i, 1);
+      }
+    }
+  }
+
   function animate() {
     time += 0.016;
     ctx.clearRect(0, 0, width, height);
@@ -561,6 +656,7 @@
     drawBirds();
     drawOcean();
     drawBeach();
+    updateAndDrawIncomingWaves();
     drawMangroveZones();
     drawPalmTrees();
     drawHouses();
