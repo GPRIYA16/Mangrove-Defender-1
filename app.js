@@ -36,6 +36,9 @@
   const nextLevelBtn = document.getElementById("nextLevelBtn");
   const prepBanner = document.getElementById("prepBanner");
   const stormWarningBanner = document.getElementById("stormWarningBanner");
+  const emergencyBanner = document.getElementById("emergencyBanner");
+  const emergencyZoneNameEl = document.getElementById("emergencyZoneName");
+  const emergencyTimerEl = document.getElementById("emergencyTimer");
   const prepGoalEl = document.getElementById("prepGoal");
   const prepTimerEl = document.getElementById("prepTimer");
   const timeExpiredModal = document.getElementById("timeExpiredModal");
@@ -65,6 +68,10 @@
   let lastPrepSecond = 12;
   let inPrepPhase = true;
   const requiredMangroves = 3;
+  let emergencyActive = false;
+  let emergencyTriggered = false;
+  let emergencyTimeLeft = 8;
+  let emergencyZoneIdx = 0;
   let waveGroupIndex = 1;
   const totalWaveGroups = 4;
   let groupCountdown = 3.5;
@@ -301,6 +308,10 @@
     prepTimeLeft = 12;
     lastPrepSecond = 12;
     inPrepPhase = true;
+    emergencyActive = false;
+    emergencyTriggered = false;
+    emergencyTimeLeft = 8;
+    emergencyBanner.classList.add("hidden");
     timeExpiredModal.classList.add("hidden");
     prepBanner.classList.toggle("hidden", !isPlaying);
     waveGroupIndex = 1;
@@ -778,8 +789,8 @@
       ctx.fillStyle = hpRatio > 0.6 ? "#22c55e" : hpRatio > 0.3 ? "#f59e0b" : "#ef4444";
       ctx.fillRect(barX, barY, barW * hpRatio, barH);
 
-      // Warning icon when damaged or low health
-      if (h.warningTimer > 0 || hpRatio <= 0.4) {
+      // Warning icon when damaged, low health, or emergency target
+      if (h.warningTimer > 0 || hpRatio <= 0.4 || (emergencyActive && houses.indexOf(h) === emergencyZoneIdx)) {
         const pulse = 0.7 + Math.sin(time * 8) * 0.3;
         ctx.save();
         ctx.globalAlpha = pulse;
@@ -1189,6 +1200,43 @@
           updateHud();
         }
         incomingWaves.splice(i, 1);
+      }
+    }
+
+    // Emergency countdown & vulnerable zone prioritization
+    if (isPlaying && !isPaused && !inPrepPhase && !levelCompleted) {
+      if (!emergencyTriggered && waveTimeLeft <= 38) {
+        emergencyTriggered = true;
+        emergencyActive = true;
+        emergencyTimeLeft = 8;
+        // Identify most damaged house/zone
+        let minHp = Infinity;
+        houses.forEach((h, idx) => {
+          if (h.hp < minHp) {
+            minHp = h.hp;
+            emergencyZoneIdx = idx;
+          }
+        });
+        saplingInventory = Math.min(4, saplingInventory + 2);
+        emergencyZoneNameEl.textContent = zoneNames[emergencyZoneIdx] || "Shoreline";
+        emergencyBanner.classList.remove("hidden");
+        window.tropicalAudio.playEmergencySiren();
+        updateHud();
+      }
+
+      if (emergencyActive) {
+        emergencyTimeLeft -= 0.016;
+        emergencyTimerEl.textContent = `${Math.max(0, Math.ceil(emergencyTimeLeft))}s`;
+        if (emergencyTimeLeft <= 0) {
+          emergencyActive = false;
+          emergencyBanner.classList.add("hidden");
+          confirmations.push({
+            x: width / 2,
+            y: height * 0.42,
+            text: "✓ Emergency Survived!",
+            alpha: 1.2,
+          });
+        }
       }
     }
 
