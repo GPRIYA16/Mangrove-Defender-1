@@ -212,6 +212,25 @@ class TropicalAudio {
     osc.stop(now + 0.26);
   }
 
+  playVictoryMusic() {
+    if (!this.ctx || !this.isPlaying) return;
+    const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
+    notes.forEach((freq, idx) => {
+      const start = this.ctx.currentTime + idx * 0.13;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.exponentialRampToValueAtTime(0.18, start + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.55);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(start);
+      osc.stop(start + 0.56);
+    });
+  }
+
   playPlantSound() {
     if (!this.ctx || !this.isPlaying) return;
     const now = this.ctx.currentTime;

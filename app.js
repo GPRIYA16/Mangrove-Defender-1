@@ -18,8 +18,16 @@
   const mangroveCountEl = document.getElementById("mangroveCount");
   const coastHealthEl = document.getElementById("coastHealth");
   const waveTimerEl = document.getElementById("waveTimer");
+  const scoreValueEl = document.getElementById("scoreValue");
+  const multiplierBadgeEl = document.getElementById("multiplierBadge");
   const backToTitleBtn = document.getElementById("backToTitleBtn");
   const continueBtn = document.getElementById("continueBtn");
+  const performanceModal = document.getElementById("performanceModal");
+  const perfLevelBadge = document.getElementById("perfLevelBadge");
+  const perfSummary = document.getElementById("perfSummary");
+  const starsRow = document.getElementById("starsRow");
+  const replayBtn = document.getElementById("replayBtn");
+  const nextLevelBtn = document.getElementById("nextLevelBtn");
   const saplingTray = document.getElementById("saplingTray");
   const saplingItem = document.getElementById("saplingItem");
   const plantBestBtn = document.getElementById("plantBestBtn");
@@ -32,7 +40,11 @@
   let isPlaying = false;
   let coastHealth = 100;
   let waveTimeLeft = 60;
-  let saplingInventory = 8;
+  let score = 0;
+  let multiplier = 1.0;
+  let currentLevel = 1;
+  let levelCompleted = false;
+  let saplingInventory = 6;
   let saplingSelected = true;
   let isDraggingSapling = false;
   let hoveredZone = null;
@@ -152,6 +164,8 @@
     }
     coastHealthEl.textContent = `${Math.round(coastHealth)}%`;
     waveTimerEl.textContent = `${Math.max(0, Math.ceil(waveTimeLeft))}s`;
+    scoreValueEl.textContent = String(score);
+    multiplierBadgeEl.textContent = `x${multiplier.toFixed(1)}`;
     saplingInventoryEl.textContent = String(saplingInventory);
     saplingItem.classList.toggle("empty", saplingInventory <= 0);
     saplingItem.classList.toggle("selected", saplingSelected && saplingInventory > 0);
@@ -197,11 +211,13 @@
     canvas.classList.remove("planting-cursor");
   });
 
-  continueBtn.addEventListener("click", () => {
-    window.tropicalAudio.playButtonClick();
-    // Advance to next conservation wave: replenish saplings & reset timer
-    saplingInventory = mangroveZones.length;
+  function resetLevel(levelNum) {
+    currentLevel = levelNum;
+    levelCompleted = false;
     waveTimeLeft = 60;
+    saplingInventory = 6;
+    incomingWaves.length = 0;
+    performanceModal.classList.add("hidden");
     for (const z of mangroveZones) {
       z.planted = false;
       z.growth = 0;
@@ -211,13 +227,44 @@
       h.shakeTimer = 0;
       h.warningTimer = 0;
     }
-    confirmations.push({
-      x: width / 2,
-      y: height * 0.45,
-      text: "Coastline Protected! New Wave Ready",
-      alpha: 1.2,
-    });
     updateHud();
+  }
+
+  function showPerformanceScreen() {
+    if (levelCompleted) return;
+    levelCompleted = true;
+    window.tropicalAudio.playVictoryMusic();
+
+    const stars = coastHealth >= 80 ? 3 : coastHealth >= 50 ? 2 : 1;
+    perfLevelBadge.textContent = `Level ${currentLevel} Complete`;
+    perfSummary.textContent = `Score: ${score} • Coastline Health: ${coastHealth}%`;
+
+    const starEls = starsRow.querySelectorAll(".star-slot");
+    starEls.forEach((el) => el.classList.remove("earned"));
+    starEls.forEach((el, idx) => {
+      if (idx < stars) {
+        setTimeout(() => el.classList.add("earned"), 180 * (idx + 1));
+      }
+    });
+
+    performanceModal.classList.remove("hidden");
+  }
+
+  replayBtn.addEventListener("click", () => {
+    window.tropicalAudio.playButtonClick();
+    score = 0;
+    multiplier = 1.0;
+    resetLevel(currentLevel);
+  });
+
+  nextLevelBtn.addEventListener("click", () => {
+    window.tropicalAudio.playButtonClick();
+    resetLevel(currentLevel + 1);
+  });
+
+  continueBtn.addEventListener("click", () => {
+    window.tropicalAudio.playButtonClick();
+    resetLevel(currentLevel + 1);
   });
 
   howToPlayBtn.addEventListener("click", () => {
@@ -696,11 +743,15 @@
               });
             }
 
-            // Floating protection score indicator
+            // Floating protection score indicator & multiplier
+            const gained = Math.round(10 * multiplier);
+            score += gained;
+            multiplier = Math.min(4.0, multiplier + 0.5);
+            updateHud();
             confirmations.push({
               x: z.x,
               y: z.y - 42,
-              text: "+10 Protected!",
+              text: `+${gained} Protected! (x${multiplier.toFixed(1)})`,
               alpha: 1,
             });
             break;
@@ -744,6 +795,7 @@
           nearest.hp = Math.max(0, nearest.hp - 12);
           nearest.shakeTimer = 0.45;
           nearest.warningTimer = 1.8;
+          multiplier = 1.0;
           window.tropicalAudio.playWaveHitHouseSound();
           updateHud();
         }
@@ -752,17 +804,11 @@
     }
 
     // Countdown timer during active play
-    if (isPlaying && waveTimeLeft > 0) {
+    if (isPlaying && waveTimeLeft > 0 && !levelCompleted) {
       waveTimeLeft = Math.max(0, waveTimeLeft - 0.016);
       waveTimerEl.textContent = `${Math.ceil(waveTimeLeft)}s`;
       if (waveTimeLeft === 0) {
-        confirmations.push({
-          x: width / 2,
-          y: height * 0.42,
-          text: "Wave Survived! Click Continue",
-          alpha: 1.5,
-        });
-        continueBtn.classList.remove("hidden");
+        showPerformanceScreen();
       }
     }
   }

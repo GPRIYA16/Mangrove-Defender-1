@@ -91,6 +91,11 @@
         <span class="hud-label">Time</span>
         <strong id="waveTimer">60s</strong>
       </div>
+      <div class="hud-pill">
+        <span class="hud-label">Score</span>
+        <strong id="scoreValue">0</strong>
+        <span id="multiplierBadge" class="multiplier-badge">x1.0</span>
+      </div>
       <button id="continueBtn" class="btn btn-primary btn-small hidden" type="button">Continue</button>
       <button id="backToTitleBtn" class="btn btn-small" type="button">Menu</button>
     </header>
@@ -127,6 +132,24 @@
 
     <div id="gameHint" class="game-hint hidden">
       Drag a Mangrove Sapling onto any glowing shoreline zone!
+    </div>
+
+    <!-- Three-Star Performance Screen -->
+    <div id="performanceModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="perfTitle">
+      <div class="modal-card perf-card">
+        <div class="badge" id="perfLevelBadge">Level 1 Complete</div>
+        <h2 id="perfTitle">Coastline Protected!</h2>
+        <div class="stars-row" id="starsRow" aria-label="Star Rating">
+          <span class="star-slot" data-star="1">★</span>
+          <span class="star-slot" data-star="2">★</span>
+          <span class="star-slot" data-star="3">★</span>
+        </div>
+        <p class="perf-summary" id="perfSummary">Score: 0 • Coastline Health: 100%</p>
+        <div class="actions">
+          <button id="replayBtn" class="btn btn-secondary" type="button">Replay</button>
+          <button id="nextLevelBtn" class="btn btn-primary" type="button">Next Level</button>
+        </div>
+      </div>
     </div>
   </div>
 
