@@ -728,6 +728,56 @@
       ctx.fill();
       ctx.restore();
     }
+
+    // Wooden bridges spanning the channels & connecting coastal zones
+    for (let i = 0; i < houses.length - 1; i++) {
+      const bx1 = houses[i].x + 36;
+      const bx2 = houses[i + 1].x - 36;
+      const by = height * 0.72;
+      ctx.strokeStyle = "#8d6e63";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(bx1, by);
+      ctx.quadraticCurveTo((bx1 + bx2) / 2, by - 8, bx2, by);
+      ctx.stroke();
+    }
+
+    // Wildlife Habitat (center zone) & animated crabs/herons
+    if (houses[1]) {
+      const wx = houses[1].x - 55;
+      const wy = height * 0.69;
+      ctx.fillStyle = "#40916c";
+      for (let r = -2; r <= 2; r++) {
+        ctx.beginPath();
+        ctx.ellipse(wx + r * 6, wy, 2, 10, Math.sin(time * 2 + r) * 0.15, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Animated crab scurrying
+      const crabX = wx + Math.sin(time * 1.4) * 18;
+      ctx.fillStyle = "#e76f51";
+      ctx.beginPath();
+      ctx.arc(crabX, wy + 12, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Fishing Area (right zone) with wooden pier & bobbing boat
+    if (houses[2]) {
+      const fx = houses[2].x + 48;
+      const fy = shoreY + 6;
+      ctx.fillStyle = "#7f5539";
+      ctx.fillRect(fx - 4, fy - 18, 8, 28);
+      ctx.fillRect(fx - 14, fy - 18, 28, 5);
+      // Bobbing fishing boat
+      const boatY = fy - 24 + Math.sin(time * 2.2) * 2.5;
+      ctx.fillStyle = "#e9c46a";
+      ctx.beginPath();
+      ctx.moveTo(fx - 14, boatY);
+      ctx.lineTo(fx + 14, boatY);
+      ctx.lineTo(fx + 9, boatY + 7);
+      ctx.lineTo(fx - 9, boatY + 7);
+      ctx.closePath();
+      ctx.fill();
+    }
   }
 
   function drawPalmTrees() {
@@ -1313,6 +1363,19 @@
     drawMangroveZones();
     drawPalmTrees();
     drawHouses();
+    // Highlight selected zone on the interactive coastline map
+    if (isPlaying && houses[selectedZoneFilter]) {
+      const hz = houses[selectedZoneFilter];
+      ctx.save();
+      ctx.strokeStyle = "rgba(46, 196, 182, 0.65)";
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.ellipse(hz.x, hz.y - 10, 56, 42, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     drawEffects();
 
     // Heavy storm rainfall, wind, & lightning flash during active storm
