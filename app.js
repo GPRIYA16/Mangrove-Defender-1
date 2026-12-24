@@ -91,6 +91,7 @@
   const sandbanks = [];
   let sandShiftTimer = 0;
   let lightningAlpha = 0;
+  let screenShakeTimer = 0;
   let waveSpawnTimer = 0;
 
   function resize() {
@@ -930,16 +931,18 @@
       vy = baseSpeed * 0.88;
     }
 
+    const isStormWave = Math.random() < 0.45;
     incomingWaves.push({
       x,
       y,
       vx,
       vy,
       angle: Math.atan2(vy, vx),
-      width: 68 + Math.random() * 26,
-      amplitude: 1.25,
+      width: isStormWave ? 112 + Math.random() * 20 : 68 + Math.random() * 26,
+      amplitude: isStormWave ? 1.9 : 1.25,
+      isStormWave,
       slowed: false,
-      alpha: 0.92,
+      alpha: 0.94,
       trail: [],
     });
   }
@@ -1016,7 +1019,12 @@
             w.vx *= 0.32;
             w.vy *= 0.32;
             w.amplitude = 0.45;
-            window.tropicalAudio.playSplashSound();
+            if (w.isStormWave) {
+              window.tropicalAudio.playStrongSplashSound();
+              screenShakeTimer = 0.2;
+            } else {
+              window.tropicalAudio.playSplashSound();
+            }
             window.tropicalAudio.playWaveBlockSound();
 
             // Water splash droplets
@@ -1099,7 +1107,7 @@
         ctx.fillStyle = "#ffffff";
         ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = "center";
-        ctx.fillText("⚡", 0, -10);
+        ctx.fillText(w.isStormWave ? "⚠️ STRONG" : "⚡", 0, -10);
       }
       ctx.restore();
 
@@ -1117,14 +1125,17 @@
             }
           }
           const coverage = mangroveZones.filter((z) => z.planted).length / Math.max(1, mangroveZones.length);
-          const damage = Math.max(3, Math.round(14 * (1 - coverage * 0.65)));
+          const baseDmg = w.isStormWave ? 22 : 14;
+          const damage = Math.max(4, Math.round(baseDmg * (1 - coverage * 0.65)));
 
           const nearestIdx = houses.indexOf(nearest);
           nearest.hp = Math.max(0, nearest.hp - damage);
           shorelineHealth = Math.max(0, shorelineHealth - Math.round(damage * 0.7));
-          nearest.shakeTimer = 0.45;
+          nearest.shakeTimer = w.isStormWave ? 0.65 : 0.45;
           nearest.warningTimer = 1.8;
+          if (w.isStormWave) screenShakeTimer = 0.35;
           multiplier = 1.0;
+          if (w.isStormWave) window.tropicalAudio.playStrongSplashSound();
           window.tropicalAudio.playWaveHitHouseSound();
           if (nearestIdx >= 0) window.tropicalAudio.playZoneWarningSound(nearestIdx);
 
@@ -1181,6 +1192,12 @@
     time += 0.016;
     ctx.clearRect(0, 0, width, height);
 
+    ctx.save();
+    if (screenShakeTimer > 0) {
+      screenShakeTimer = Math.max(0, screenShakeTimer - 0.016);
+      ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
+    }
+
     drawSky();
     drawClouds();
     drawBirds();
@@ -1227,6 +1244,7 @@
       }
     }
 
+    ctx.restore();
     requestAnimationFrame(animate);
   }
 
