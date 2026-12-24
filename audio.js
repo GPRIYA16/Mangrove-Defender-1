@@ -192,6 +192,25 @@ class TropicalAudio {
     noise.start(now);
   }
 
+  playRapidWarningSound() {
+    if (!this.ctx || !this.isPlaying) return;
+    const now = this.ctx.currentTime;
+    [660, 880, 660].forEach((freq, i) => {
+      const start = now + i * 0.08;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.exponentialRampToValueAtTime(0.13, start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.07);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(start);
+      osc.stop(start + 0.075);
+    });
+  }
+
   playWaveBlockSound() {
     if (!this.ctx || !this.isPlaying) return;
     const now = this.ctx.currentTime;

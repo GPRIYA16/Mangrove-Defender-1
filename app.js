@@ -875,7 +875,7 @@
   function spawnIncomingWave() {
     const dirs = ["left", "right", "diagonal-left", "diagonal-right"];
     const dir = dirs[Math.floor(Math.random() * dirs.length)];
-    const baseSpeed = 1.05 + Math.random() * 0.38;
+    const baseSpeed = 1.45 + Math.random() * 0.55;
 
     let x = width * (0.2 + Math.random() * 0.6);
     let y = height * 0.43;
@@ -912,6 +912,7 @@
       amplitude: 1.25,
       slowed: false,
       alpha: 0.92,
+      trail: [],
     });
   }
 
@@ -950,9 +951,9 @@
       } else {
         groupCountdown -= 0.016;
         if (groupCountdown <= 0) {
-          groupCountdown = 5.0;
+          groupCountdown = 3.2;
           if (waveGroupIndex <= totalWaveGroups) {
-            window.tropicalAudio.playWaveWarningSound();
+            window.tropicalAudio.playRapidWarningSound();
             window.tropicalAudio.playStormSurgeSound();
             lightningAlpha = 0.38;
             for (let g = 0; g < 3; g++) {
@@ -969,6 +970,8 @@
     for (let i = incomingWaves.length - 1; i >= 0; i--) {
       const w = incomingWaves[i];
       if (!isPaused) {
+        w.trail.push({ x: w.x, y: w.y });
+        if (w.trail.length > 6) w.trail.shift();
         w.x += w.vx;
         w.y += w.vy;
       }
@@ -999,15 +1002,15 @@
               });
             }
 
-            // Floating protection score indicator & multiplier
-            const gained = Math.round(10 * multiplier);
+            // Floating protection score indicator, multiplier & defense bonus
+            const gained = Math.round(15 * multiplier);
             score += gained;
             multiplier = Math.min(4.0, multiplier + 0.5);
             updateHud();
             confirmations.push({
               x: z.x,
               y: z.y - 42,
-              text: `+${gained} Protected! (x${multiplier.toFixed(1)})`,
+              text: `+${gained} Defense Bonus! (x${multiplier.toFixed(1)})`,
               alpha: 1,
             });
             break;
@@ -1017,6 +1020,20 @@
 
       if (w.slowed) {
         w.alpha -= 0.012;
+      }
+
+      // Animated wave trail
+      if (w.trail && w.trail.length > 1) {
+        for (let t = 0; t < w.trail.length; t++) {
+          const pt = w.trail[t];
+          ctx.save();
+          ctx.globalAlpha = ((t + 1) / w.trail.length) * 0.25 * w.alpha;
+          ctx.fillStyle = "#90e0ef";
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
       }
 
       // Draw animated wave crest oriented perpendicular to movement
@@ -1036,7 +1053,7 @@
       }
       ctx.stroke();
 
-      // Animated directional arrow & warning indicator ahead of unblocked waves
+      // Animated directional arrow & speed indicator ahead of unblocked waves
       if (!w.slowed) {
         const arrowOffset = 18 + Math.sin(time * 7) * 4;
         ctx.fillStyle = "rgba(255, 214, 102, 0.92)";
@@ -1046,6 +1063,11 @@
         ctx.lineTo(7, arrowOffset);
         ctx.closePath();
         ctx.fill();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = "center";
+        ctx.fillText("⚡", 0, -10);
       }
       ctx.restore();
 
