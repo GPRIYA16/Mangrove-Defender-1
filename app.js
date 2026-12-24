@@ -179,15 +179,8 @@
     saplingInventoryEl.textContent = String(saplingInventory);
     saplingItem.classList.toggle("empty", saplingInventory <= 0);
     saplingItem.classList.toggle("selected", saplingSelected && saplingInventory > 0);
-    if (saplingInventory === 0) {
-      resourceWarning.textContent = "No Saplings Left!";
-      resourceWarning.classList.remove("hidden");
-    } else if (saplingInventory === 1) {
-      resourceWarning.textContent = "Last Sapling!";
-      resourceWarning.classList.remove("hidden");
-    } else {
-      resourceWarning.classList.add("hidden");
-    }
+    resourceWarning.classList.toggle("hidden", saplingInventory > 1);
+    resourceWarning.textContent = saplingInventory === 0 ? "⚠ Out of Saplings!" : "⚠ Low Saplings!";
     continueBtn.classList.toggle("hidden", planted === 0 && waveTimeLeft > 0);
   }
 
@@ -405,10 +398,14 @@
   });
 
   canvas.addEventListener("click", (e) => {
-    if (!isPlaying || !saplingSelected || saplingInventory <= 0) return;
+    if (!isPlaying || !saplingSelected) return;
     const rect = canvas.getBoundingClientRect();
     const zone = findZoneAt(e.clientX - rect.left, e.clientY - rect.top);
     if (zone) {
+      if (saplingInventory <= 0) {
+        window.tropicalAudio.playResourceExhaustedSound();
+        return;
+      }
       plantAtZone(zone);
     }
   });
